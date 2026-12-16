@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = major * 10000 + minor * 100 + patch
         versionName = "$major.$minor.$patch"
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += (findProperty("abi") as String?) ?: "arm64-v8a" }
     }
     signingConfigs { create("release") {
         storeFile = rootProject.file("release.jks")
@@ -31,7 +31,7 @@ android {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview-arm64-v8a:140.+")
+    implementation("org.mozilla.geckoview:geckoview-${findProperty("abi") ?: "arm64-v8a"}:140.+")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
