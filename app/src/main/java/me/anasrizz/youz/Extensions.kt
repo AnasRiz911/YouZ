@@ -35,10 +35,10 @@ class ExtensionsActivity : ComponentActivity() {
         setContentView(Ui.withDock(this, "YouZ", ScrollView(this).apply { addView(box) }))
         controller.promptDelegate = object : WebExtensionController.PromptDelegate {
             override fun onInstallPromptRequest(extension: WebExtension, permissions: Array<String>,
-                origins: Array<String>, dataCollectionPermissions: Array<String>
+                origins: Array<String>
             ): GeckoResult<WebExtension.PermissionPromptResponse> {
                 val result = GeckoResult<WebExtension.PermissionPromptResponse>()
-                fun answer(ok: Boolean) { result.complete(WebExtension.PermissionPromptResponse(ok, false, false)) }
+                fun answer(ok: Boolean) { result.complete(WebExtension.PermissionPromptResponse(ok, false)) }
                 Sheet(this@ExtensionsActivity, "Install ${extension.metaData.name}?",
                     "Permissions:\n" + (permissions + origins).joinToString("\n").ifEmpty { "None" }, false)
                     .button("Install") { answer(true) }.button("Cancel") { answer(false) }.show()
