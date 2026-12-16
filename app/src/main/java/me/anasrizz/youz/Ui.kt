@@ -19,14 +19,32 @@ object Ui {
 
     fun round(color: Int, radius: Float = 72f) = GradientDrawable().apply { setColor(color); cornerRadius = radius }
 
+    val TONAL = Color.parseColor("#332F4A")
+
+    fun field(edit: android.widget.EditText) = edit.apply {
+        background = round(TONAL, 56f)
+        setPadding(48, 36, 48, 36)
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.LTGRAY)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) }
+    }
+
+    fun toggle(view: android.widget.Switch) = view.apply {
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        thumbTintList = ColorStateList(states, intArrayOf(ACCENT, Color.LTGRAY))
+        trackTintList = ColorStateList(states, intArrayOf(ACCENT, Color.GRAY))
+        setTextColor(Color.WHITE)
+    }
+
     fun button(context: Context, label: String, run: () -> Unit) = Button(context).apply {
+        val quiet = label in listOf("Cancel", "Close", "Delete", "Sign out")
         text = label
         isAllCaps = false
         textSize = 16f
-        setTextColor(BG)
+        setTextColor(if (quiet) ACCENT else BG)
         stateListAnimator = null
         setPadding(48, 24, 48, 24)
-        background = RippleDrawable(ColorStateList.valueOf(Color.WHITE), round(ACCENT), null)
+        background = RippleDrawable(ColorStateList.valueOf(Color.WHITE), round(if (quiet) TONAL else ACCENT), null)
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) }
         setOnClickListener {
             animate().scaleX(.94f).scaleY(.94f).setDuration(80)

@@ -33,6 +33,8 @@ jobs:
             adb root && sleep 5
             adb shell am start -n me.anasrizz.youz/.MainActivity && sleep 75
             adb exec-out screencap -p > docs/images/home.png
+            adb shell am start -n me.anasrizz.youz/.OfflineActivity && sleep 8
+            adb exec-out screencap -p > docs/images/offline.png
             adb shell am start -n me.anasrizz.youz/.MenuActivity && sleep 8
             adb exec-out screencap -p > docs/images/youz.png
       - name: Save screenshots

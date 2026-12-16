@@ -27,7 +27,7 @@ class MenuActivity : ComponentActivity() {
         title("Hide from YouTube")
         listOf("shorts" to "Entire Shorts feed", "comments" to "Comments", "related" to "Related videos",
             "home" to "Home feed", "endcards" to "End-screen cards").forEach { (key, label) ->
-            box.addView(Switch(this).apply {
+            box.addView(Ui.toggle(Switch(this)).apply {
                 text = label; isChecked = prefs.getBoolean(key, false); setPadding(40, 32, 40, 32)
                 background = Ui.round(Ui.CARD)
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) }
@@ -35,7 +35,7 @@ class MenuActivity : ComponentActivity() {
             })
         }
         val custom = EditText(this).apply { hint = "Custom CSS selectors, one per line"; setText(prefs.getString("custom", "")) }
-        box.addView(custom)
+        box.addView(Ui.field(custom))
         button("Save selectors") {
             prefs.edit().putString("custom", custom.text.toString()).apply()
             Sheet(this, "Saved", "Reload the page to apply.").button("OK").show()

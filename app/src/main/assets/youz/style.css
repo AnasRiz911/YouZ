@@ -5,3 +5,7 @@ ytm-mobile-topbar-renderer ytm-home-logo, .mobile-topbar-header-content ytm-logo
 ytm-home-logo > *, ytm-logo > *, ytm-mobile-topbar-renderer #home-icon > * { opacity:0!important; }
 /* The YouZ dock replaces YouTube's bottom bar. */
 ytm-pivot-bar-renderer { display:none!important; }
+/* Material Expressive shapes: corners only, so YouTube's layout is untouched. */
+ytm-thumbnail-cover, .video-thumbnail-img, ytm-thumbnail-cover img, yt-thumbnail-view-model { border-radius:20px!important; }
+ytm-chip-cloud-chip-renderer .chip-container, .yt-spec-button-shape-next, .ytSearchboxComponentInputBox { border-radius:999px!important; }
+ytm-menu-renderer, .ytContextualSheetLayoutHost, c3-dialog { border-radius:28px!important; }

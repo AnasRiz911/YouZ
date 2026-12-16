@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (2026-12-16)
+- Material Expressive buttons, fields, switches and system bars
+- New offline player with cards, seek bar and pill controls
+- Rounder corners on YouTube pages
+
 ## 1.3.0 (2026-12-16)
 - New update sheet, with download and install inside the app
 - Extension manager: turn on or off, configure, delete, install from Mozilla or a signed file
