@@ -60,7 +60,21 @@ object Updates {
             offer.message("Downloading…")
             if (bar == null) bar = offer.progress()
             Thread {
-                val result = runCatching { install(activity.applicationContext, url) }
+                var shown = -1
+                val result = runCatching {
+                    install(activity.applicationContext, url) { done, total ->
+                        val percent = if (total > 0) (done * 100 / total).toInt() else -1
+                        if (percent != shown) {
+                            shown = percent
+                            activity.runOnUiThread {
+                                bar?.isIndeterminate = percent < 0
+                                bar?.progress = percent.coerceAtLeast(0)
+                                offer.message(if (percent < 0) "Downloading…"
+                                    else "Downloading… $percent% (${done / 1_048_576} of ${total / 1_048_576} MB)")
+                            }
+                        }
+                    }
+                }
                 activity.runOnUiThread {
                     busy = false
                     offer.message(if (result.isSuccess) "Confirm the installation when Android asks. Tap Update now to retry."
@@ -72,12 +86,25 @@ object Updates {
     }
 
     /** Downloads the APK inside the app and hands it to Android's installer. */
-    private fun install(context: Context, url: String) {
+    private fun install(context: Context, url: String, progress: (Long, Long) -> Unit) {
         val installer = context.packageManager.packageInstaller
         val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
         installer.openSession(id).use { session ->
             session.openWrite("youz", 0, -1).use { out ->
-                URL(url).openStream().use { it.copyTo(out) }
+                val connection = URL(url).openConnection().apply { connectTimeout = 15000; readTimeout = 30000 }
+                val total = connection.contentLengthLong
+                var done = 0L
+                connection.getInputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        out.write(buffer, 0, count)
+                        done += count
+                        progress(done, total)
+                    }
+                }
+                require(total < 0 || done == total) { "Download was cut off" }
                 session.fsync(out)
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or

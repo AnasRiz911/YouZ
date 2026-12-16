@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.3 (2026-12-16)
+- Update download shows percentage and size
+
 ## 1.5.2 (2026-12-16)
 - Fixed uBlock Origin not starting, so ads were not blocked in earlier versions
 
