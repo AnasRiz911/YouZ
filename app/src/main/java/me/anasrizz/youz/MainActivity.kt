@@ -12,6 +12,11 @@ import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.net.Uri
+import android.app.PictureInPictureParams
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import org.json.JSONObject
@@ -25,6 +30,26 @@ class MainActivity : ComponentActivity() {
         var media: MediaSession? = null
         var playing = false
         var title = "YouZ"
+        var pageUrl = ""
+        /** Set when a hide option or developer extension changes. */
+        var dirty = false
+        private const val HOME = "https://m.youtube.com"
+
+        /** Only YouTube and Google sign-in addresses may be opened from an intent. */
+        fun allowed(url: String?): Boolean {
+            val uri = Uri.parse(url ?: return false)
+            val host = uri.host ?: return false
+            return uri.scheme == "https" && (host == "youtu.be" || host == "youtube.com" ||
+                host.endsWith(".youtube.com") || host == "accounts.google.com")
+        }
+    }
+    private var loaded = false
+    private fun target(intent: Intent) = (intent.dataString?.replaceFirst("http://", "https://")
+        ?: intent.getStringExtra("url"))?.takeIf { allowed(it) }
+    private fun open() {
+        if (loaded) return
+        loaded = true
+        session.loadUri(target(intent) ?: HOME)
     }
     private lateinit var session: GeckoSession
     private var canGoBack = false
@@ -37,41 +62,73 @@ class MainActivity : ComponentActivity() {
 
         val dock = Ui.dock(this, "Home")
         val view = GeckoView(this)
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = ColorStateList.valueOf(Ui.ACCENT)
+            visibility = View.GONE
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             setBackgroundColor(Ui.BG)
+            addView(bar, LinearLayout.LayoutParams(-1, 10))
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(dock)
         }
-        // Splash: the logo springs in, then grows and fades into the loaded UI.
-        val mark = ImageView(this).apply { setImageResource(R.drawable.logo); scaleX = .2f; scaleY = .2f; rotation = -30f }
+        // Short splash that fades as soon as the page paints.
+        val mark = ImageView(this).apply { setImageResource(R.drawable.logo); scaleX = .6f; scaleY = .6f }
         val splash = FrameLayout(this).apply {
             setBackgroundColor(Ui.BG)
-            isClickable = true
             addView(mark, FrameLayout.LayoutParams(576, 576, Gravity.CENTER))
         }
         setContentView(FrameLayout(this).apply { addView(root); addView(splash) })
-        mark.animate().scaleX(1f).scaleY(1f).rotation(0f).setInterpolator(OvershootInterpolator(2f)).setDuration(350)
+        mark.animate().scaleX(1f).scaleY(1f).setInterpolator(OvershootInterpolator(2f)).setDuration(300)
         var revealed = false
         val reveal = Runnable {
             if (revealed) return@Runnable
             revealed = true
-            mark.animate().scaleX(4f).scaleY(4f).setDuration(250)
-            splash.animate().alpha(0f).setDuration(250).withEndAction { splash.visibility = View.GONE }
-            root.scaleX = .92f
-            root.scaleY = .92f
-            root.animate().scaleX(1f).scaleY(1f).setDuration(250)
+            mark.animate().scaleX(3f).scaleY(3f).setDuration(200)
+            splash.animate().alpha(0f).setDuration(200).withEndAction { splash.visibility = View.GONE }
         }
-        splash.postDelayed(reveal, 1500)
+        splash.postDelayed(reveal, 1200)
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
-            override fun onPageStop(s: GeckoSession, success: Boolean) { splash.post(reveal) }
+            override fun onPageStart(s: GeckoSession, url: String) { bar.visibility = View.VISIBLE }
+            override fun onProgressChange(s: GeckoSession, progress: Int) { bar.progress = progress }
+            override fun onPageStop(s: GeckoSession, success: Boolean) { bar.visibility = View.GONE; splash.post(reveal) }
         }
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onCanGoBack(s: GeckoSession, value: Boolean) { canGoBack = value }
+            override fun onLocationChange(s: GeckoSession, url: String?,
+                perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
+                pageUrl = url ?: return
+                Ui.highlight(dock, when {
+                    url.contains("/feed/subscriptions") -> "Subs"
+                    url.contains("/feed/library") || url.contains("/feed/you") -> "You"
+                    else -> "Home"
+                })
+            }
+            // Links that ask for a new window open here.
+            override fun onNewSession(s: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
+                s.loadUri(uri)
+                return null
+            }
+            override fun onLoadError(s: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
+                splash.post(reveal)
+                Sheet(this@MainActivity, "Can't load page", "Check your connection and try again.")
+                    .button("Try again") { s.loadUri(uri ?: HOME) }.button("Close").show()
+                return null
+            }
         }
         session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onFirstContentfulPaint(s: GeckoSession) { splash.post(reveal) }
+            // Android can kill the page process; without this the screen stays blank.
+            override fun onCrash(s: GeckoSession) = restore()
+            override fun onKill(s: GeckoSession) = restore()
+            private fun restore() {
+                if (!session.isOpen) session.open(rt)
+                session.loadUri(pageUrl.ifEmpty { HOME })
+            }
             override fun onFullScreen(s: GeckoSession, on: Boolean) {
                 fullScreen = on
                 dock.visibility = if (on) View.GONE else View.VISIBLE
@@ -111,8 +168,9 @@ class MainActivity : ComponentActivity() {
         // Open YouTube only after uBlock Origin is ready, so the first page is filtered.
         session.open(rt)
         view.setSession(session)
-        ext.ensureBuiltIn("resource://android/assets/ublock/", "uBlock0@raymondhill.net").accept(
-            { session.loadUri(intent.getStringExtra("url") ?: "https://m.youtube.com") }, { session.loadUri(intent.getStringExtra("url") ?: "https://m.youtube.com") })
+        ext.ensureBuiltIn("resource://android/assets/ublock/", "uBlock0@raymondhill.net").accept({ open() }, { open() })
+        // Do not keep the person waiting if the blocker is slow to start.
+        view.postDelayed({ open() }, 4000)
 
         onBackPressedDispatcher.addCallback(this) {
             if (fullScreen) session.exitFullScreen() else if (canGoBack) session.goBack() else moveTaskToBack(true)
@@ -123,14 +181,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra("url")?.let { session.loadUri(it) }
+        setIntent(intent)
+        target(intent)?.let { loaded = true; session.loadUri(it) }
     }
 
-    override fun onResume() { super.onResume(); session.setActive(true); Updates.check(this) }
+    override fun onResume() {
+        super.onResume()
+        session.setActive(true)
+        if (dirty) { dirty = false; session.reload() }
+        Updates.check(this)
+    }
+
+    // Keep watching in a small window when leaving a fullscreen video.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (fullScreen && playing) runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }
+    }
 
     override fun onDestroy() {
         stopService(Intent(this, WebAudioService::class.java))
         session.close()
+        media = null
+        playing = false
         super.onDestroy()
     }
 }

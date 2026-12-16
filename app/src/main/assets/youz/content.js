@@ -30,7 +30,12 @@ async function load() {
   }
 }
 load();
-document.addEventListener("visibilitychange", load);
+// Start in YouTube's dark theme to match the app, unless a theme was already chosen.
+const pref = (document.cookie.match(/(?:^|; )PREF=([^;]*)/) || [])[1] || "";
+if (location.hostname === "m.youtube.com" && !/(^|&)f6=/.test(pref)) {
+  document.cookie = "PREF=" + (pref ? pref + "&" : "") + "f6=400; domain=.youtube.com; path=/; max-age=31536000; secure";
+  if (/(^|&|=)f6=400/.test(document.cookie)) location.reload();
+}
 window.addEventListener("focus", load);
 setInterval(() => {
   if (prefs.shorts && location.pathname.startsWith("/shorts")) location.replace("/");

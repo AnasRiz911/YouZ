@@ -14,6 +14,13 @@ class MenuActivity : ComponentActivity() {
         fun button(t: String, run: () -> Unit) = box.addView(Ui.button(this, t, run))
         fun open(url: String) { startActivity(Intent(this, MainActivity::class.java).putExtra("url", url)); finish() }
 
+        title("This page")
+        button("Share") {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, MainActivity.pageUrl.ifEmpty { "https://m.youtube.com" }), "Share"))
+        }
+        button("Reload") { MainActivity.dirty = true; open("") }
+
         title("Account")
         button("Sign in / switch account") { open("https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fm.youtube.com") }
         button("Sign out") { open("https://m.youtube.com/logout") }
@@ -31,13 +38,14 @@ class MenuActivity : ComponentActivity() {
                 text = label; isChecked = prefs.getBoolean(key, false); setPadding(40, 32, 40, 32)
                 background = Ui.round(Ui.CARD)
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) }
-                setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
+                setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply(); MainActivity.dirty = true }
             })
         }
         val custom = EditText(this).apply { hint = "Custom CSS selectors, one per line"; setText(prefs.getString("custom", "")) }
         box.addView(Ui.field(custom))
         button("Save selectors") {
             prefs.edit().putString("custom", custom.text.toString()).apply()
+            MainActivity.dirty = true
             Sheet(this, "Saved", "Reload the page to apply.").button("OK").show()
         }
 

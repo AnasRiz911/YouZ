@@ -31,13 +31,19 @@ jobs:
           script: |
             adb install app/build/outputs/apk/release/app-release.apk
             adb root && sleep 5
-            adb shell am start -n me.anasrizz.youz/.MainActivity && sleep 75
+            adb shell am start -W -n me.anasrizz.youz/.MainActivity && sleep 20
+            mkdir -p test && adb exec-out screencap -p > test/early.png && sleep 50
             adb exec-out screencap -p > docs/images/home.png
             adb shell am start -n me.anasrizz.youz/.OfflineActivity && sleep 8
             adb exec-out screencap -p > docs/images/offline.png
             adb shell am start -n me.anasrizz.youz/.MenuActivity && sleep 8
             adb exec-out screencap -p > docs/images/youz.png
+            adb shell am start -n me.anasrizz.youz/.ExtensionsActivity && sleep 8
+            adb exec-out screencap -p > test/extensions.png
+            adb shell am start -W -a android.intent.action.VIEW -d https://youtu.be/aqz-KE-bpKQ me.anasrizz.youz && sleep 30
+            adb exec-out screencap -p > test/video.png
+            adb logcat -d -b crash > test/crash.txt
       - name: Save screenshots
         run: |
           git config user.name github-actions && git config user.email github-actions@github.com
-          git add docs/images/*.png && git commit -m "Add screenshots [skip ci]" && git push
+          git add docs/images/*.png test && git commit -m "Add screenshots [skip ci]" && git push

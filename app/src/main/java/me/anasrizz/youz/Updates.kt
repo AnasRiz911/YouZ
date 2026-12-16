@@ -23,9 +23,15 @@ object Updates {
     }
 
     private var sheet: Sheet? = null
+    private var checked = 0L
+    private var pending = false
 
     fun check(activity: Activity, manual: Boolean = false) {
         if (sheet?.showing == true && sheet?.owner == activity) return
+        // GitHub limits anonymous requests, so automatic checks run at most every 30 minutes.
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!manual && !pending && checked != 0L && now - checked < 1_800_000) return
+        checked = now
         val waiting = if (manual) Sheet(activity, "Checking for update").also { it.progress(); it.show() } else null
         sheet = waiting
         Thread {
@@ -35,6 +41,7 @@ object Updates {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 if (sheet?.showing == true && sheet?.owner == activity) return@runOnUiThread
                 val url = result.getOrNull()
+                pending = url != null
                 if (url != null) offer(activity, url)
                 else if (manual) sheet = Sheet(activity, if (result.isSuccess) "You're up to date" else "Could not check",
                     if (result.isSuccess) "YouZ ${BuildConfig.VERSION_NAME} is the latest version." else "Check your connection and try again.")

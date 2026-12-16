@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 (2026-12-16)
+Fixes: offline playback, hide toggles not applying, blank screen after the page process is killed, new-window links, slow startup, duplicate screens from the dock, and intents opening arbitrary addresses.
+
+New: loading bar, retry on errors, open YouTube links in YouZ, picture-in-picture, share and reload, shuffle and repeat, remove songs, dark theme by default.
+
 ## 1.4.0 (2026-12-16)
 - Material Expressive buttons, fields, switches and system bars
 - New offline player with cards, seek bar and pill controls

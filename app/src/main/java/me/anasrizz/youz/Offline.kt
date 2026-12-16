@@ -18,6 +18,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import android.graphics.Color
 import android.view.Gravity
 
@@ -29,7 +31,16 @@ class Mp3Service : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build()
-        session = MediaSession.Builder(this, player).setSessionActivity(PendingIntent.getActivity(
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) MainActivity.media?.pause() }
+        })
+        // The file address is dropped between app and player, so it is rebuilt from the id.
+        val callback = object : MediaSession.Callback {
+            override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo,
+                items: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> =
+                Futures.immediateFuture(items.map { it.buildUpon().setUri(Uri.parse(it.mediaId)).build() }.toMutableList())
+        }
+        session = MediaSession.Builder(this, player).setCallback(callback).setSessionActivity(PendingIntent.getActivity(
             this, 3, Intent(this, OfflineActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build()
             .apply { setSmallIcon(R.drawable.ic_note) })
@@ -47,6 +58,7 @@ class Mp3Service : MediaSessionService() {
 
 class OfflineActivity : ComponentActivity() {
     private var player: MediaController? = null
+    private var pending: ListenableFuture<MediaController>? = null
     private val prefs by lazy { getSharedPreferences("library", MODE_PRIVATE) }
     private lateinit var list: ListView
     private lateinit var now: TextView
@@ -58,7 +70,7 @@ class OfflineActivity : ComponentActivity() {
     private var songs = listOf<Pair<Uri, String>>()
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        uris.forEach { runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
         prefs.edit().putStringSet("songs", prefs.getStringSet("songs", emptySet())!! + uris.map { it.toString() }).apply()
         refresh()
     }
@@ -97,6 +109,18 @@ class OfflineActivity : ComponentActivity() {
                 addView(weighted(Ui.button(context, "Next") { player?.seekToNext() }, 1f))
             })
         }
+        lateinit var shuffle: Button
+        lateinit var repeat: Button
+        shuffle = Ui.button(this, "Shuffle off") {
+            player?.run { shuffleModeEnabled = !shuffleModeEnabled; shuffle.text = if (shuffleModeEnabled) "Shuffle on" else "Shuffle off" }
+        }
+        repeat = Ui.button(this, "Repeat off") {
+            player?.run {
+                repeatMode = if (repeatMode == Player.REPEAT_MODE_OFF) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+                repeat.text = if (repeatMode == Player.REPEAT_MODE_OFF) "Repeat off" else "Repeat on"
+            }
+        }
+        controls.addView(LinearLayout(this).apply { addView(weighted(shuffle, 1f)); addView(weighted(repeat, 1f)) })
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 32, 32, 32)
@@ -112,6 +136,15 @@ class OfflineActivity : ComponentActivity() {
                     .setMediaMetadata(MediaMetadata.Builder().setTitle(name).build()).build() }, index, 0)
                 prepare(); play()
             }
+        }
+        list.setOnItemLongClickListener { _, _, index, _ ->
+            val (uri, name) = songs[index]
+            Sheet(this, name, "Remove from this list? The file stays on your device.")
+                .button("Remove") {
+                    prefs.edit().putStringSet("songs", prefs.getStringSet("songs", emptySet())!! - uri.toString()).apply()
+                    refresh()
+                }.button("Cancel").show()
+            true
         }
         refresh()
     }
@@ -136,7 +169,8 @@ class OfflineActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val future = MediaController.Builder(this, SessionToken(this, ComponentName(this, Mp3Service::class.java))).buildAsync()
-        future.addListener({ player = future.get() }, mainExecutor)
+        pending = future
+        future.addListener({ if (pending === future) player = runCatching { future.get() }.getOrNull() }, mainExecutor)
         seek.post(tick)
     }
 
@@ -150,7 +184,9 @@ class OfflineActivity : ComponentActivity() {
 
     override fun onStop() {
         seek.removeCallbacks(tick)
-        player?.release(); player = null
+        pending?.let { MediaController.releaseFuture(it) }
+        pending = null
+        player = null
         super.onStop()
     }
 }

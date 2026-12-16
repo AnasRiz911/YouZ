@@ -47,8 +47,10 @@ object Ui {
         background = RippleDrawable(ColorStateList.valueOf(Color.WHITE), round(if (quiet) TONAL else ACCENT), null)
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) }
         setOnClickListener {
-            animate().scaleX(.94f).scaleY(.94f).setDuration(80)
-                .withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(120); run() }
+            scaleX = .95f
+            scaleY = .95f
+            animate().scaleX(1f).scaleY(1f).setDuration(150)
+            run()
         }
     }
 
@@ -58,28 +60,36 @@ object Ui {
         elevation = 16f
         setPadding(12, 12, 12, 12)
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(32, 12, 32, 24) }
-        fun web(url: String?) = activity.startActivity(Intent(activity, MainActivity::class.java).putExtra("url", url))
+        fun go(target: Class<*>, url: String? = null) {
+            activity.startActivity(Intent(activity, target).putExtra("url", url)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }
+        fun web(url: String?) = go(MainActivity::class.java, url)
         val items = listOf<Pair<String, () -> Unit>>(
             "Home" to { web(if (current == "Home") "https://m.youtube.com/" else null) },
             "Subs" to { web("https://m.youtube.com/feed/subscriptions") },
             "You" to { web("https://m.youtube.com/feed/library") },
-            "Offline" to { activity.startActivity(Intent(activity, OfflineActivity::class.java)) },
-            "YouZ" to { activity.startActivity(Intent(activity, MenuActivity::class.java)) })
+            "Offline" to { go(OfflineActivity::class.java) },
+            "YouZ" to { go(MenuActivity::class.java) })
         val tabs = items.map { (label, _) -> TextView(activity).apply { text = label; gravity = Gravity.CENTER; setPadding(0, 28, 0, 28) } }
-        fun select(tab: TextView) = tabs.forEach {
-            it.setTextColor(if (it == tab) BG else Color.WHITE)
-            it.background = if (it == tab) round(ACCENT, 200f) else null
-        }
         tabs.forEachIndexed { i, tab ->
             addView(tab, LinearLayout.LayoutParams(0, -2, 1f))
-            if (items[i].first == current) select(tab)
+            tab.tag = items[i].first
             tab.setOnClickListener {
-                if (current == "Home") select(tab)
                 tab.scaleX = .8f
                 tab.scaleY = .8f
                 tab.animate().scaleX(1f).scaleY(1f).setDuration(200)
                 items[i].second()
             }
+        }
+        highlight(this, current)
+    }
+
+    fun highlight(dock: LinearLayout, current: String) {
+        for (i in 0 until dock.childCount) (dock.getChildAt(i) as TextView).run {
+            val on = tag == current
+            setTextColor(if (on) BG else Color.WHITE)
+            background = if (on) round(ACCENT, 200f) else null
         }
     }
 

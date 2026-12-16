@@ -48,6 +48,11 @@ class ExtensionsActivity : ComponentActivity() {
         refresh()
     }
 
+    override fun onDestroy() {
+        controller.promptDelegate = null
+        super.onDestroy()
+    }
+
     private fun title(text: String) = box.addView(TextView(this).apply {
         this.text = text; textSize = 24f; setTextColor(Ui.ACCENT); setPadding(0, 40, 0, 12)
     })
@@ -107,7 +112,7 @@ class ExtensionsActivity : ComponentActivity() {
     // Developer extensions: unsigned ZIPs cannot be installed by Gecko, so their
     // content scripts and styles are run on YouTube by the YouZ extension.
     private fun dev() = JSONArray(prefs.getString("dev", "[]"))
-    private fun save(dev: JSONArray) { prefs.edit().putString("dev", dev.toString()).apply(); refresh() }
+    private fun save(dev: JSONArray) { prefs.edit().putString("dev", dev.toString()).apply(); MainActivity.dirty = true; refresh() }
 
     private fun loadDev(uri: Uri) {
         val files = mutableMapOf<String, String>()
