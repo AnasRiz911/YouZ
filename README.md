@@ -3,10 +3,18 @@
 <p align="center">An unofficial YouTube client for Android with uBlock Origin built in.</p>
 <p align="center"><a href="https://github.com/AnasRiz911/YouZ/releases/latest"><b>Download the latest APK</b></a></p>
 
+## Screenshots
+| Home | YouZ menu |
+|---|---|
+| <img src="docs/images/home.png" alt="Home screen with the pill dock" width="260"> | <img src="docs/images/youz.png" alt="YouZ menu" width="260"> |
+
+*Version 1.2.0 on an Android emulator, signed out.*
+
 ## Features
 - uBlock Origin ad and tracker blocking
 - Toggles to hide Shorts, comments, related videos, home feed, end cards, or your own CSS selectors
 - Account sign-in, switching and sign-out
+- Material Expressive style, animated splash and floating pill dock
 - Background playback
 - Offline player for audio files already on your device, with a playback notification
 - Update prompt when a new release is published
