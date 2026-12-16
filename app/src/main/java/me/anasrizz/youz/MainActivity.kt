@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
         var pageUrl = ""
         /** Set when a hide option or developer extension changes. */
         var dirty = false
+        /** Built-in extensions are not returned by list(), so they are kept here. */
+        var blocker: WebExtension? = null
+        var blockerError: String? = null
         private const val HOME = "https://m.youtube.com"
 
         /** Only YouTube and Google sign-in addresses may be opened from an intent. */
@@ -168,7 +171,7 @@ class MainActivity : ComponentActivity() {
         // Open YouTube only after uBlock Origin is ready, so the first page is filtered.
         session.open(rt)
         view.setSession(session)
-        ext.ensureBuiltIn("resource://android/assets/ublock/", "uBlock0@raymondhill.net").accept({ open() }, { open() })
+        ext.ensureBuiltIn("resource://android/assets/ublock/", "uBlock0@raymondhill.net").accept({ blocker = it; open() }, { blockerError = it?.message ?: "Unknown error"; open() })
         // Do not keep the person waiting if the blocker is slow to start.
         view.postDelayed({ open() }, 4000)
 

@@ -68,7 +68,9 @@ class ExtensionsActivity : ComponentActivity() {
             if (isDestroyed) return@accept
             box.removeAllViews()
             title("Installed")
-            installed.orEmpty().filter { it.id != CONTROLS }.forEach { ext ->
+            val blocker = MainActivity.blocker
+            MainActivity.blockerError?.let { error -> button("uBlock Origin failed to start") { fail(Exception(error)) } }
+            (listOfNotNull(blocker) + installed.orEmpty().filter { it.id != CONTROLS && it.id != blocker?.id }).forEach { ext ->
                 val state = if (ext.metaData.enabled) "On" else "Off"
                 button("${ext.metaData.name} ${ext.metaData.version} · $state") { manage(ext) }
             }
@@ -90,7 +92,11 @@ class ExtensionsActivity : ComponentActivity() {
         val sheet = Sheet(this, ext.metaData.name ?: ext.id, ext.metaData.description ?: "")
         sheet.button(if (on) "Turn off" else "Turn on") {
             val source = WebExtensionController.EnableSource.USER
-            (if (on) controller.disable(ext, source) else controller.enable(ext, source)).done()
+            (if (on) controller.disable(ext, source) else controller.enable(ext, source)).accept({ changed ->
+                if (changed != null && ext.id == MainActivity.blocker?.id) MainActivity.blocker = changed
+                MainActivity.dirty = true
+                refresh()
+            }, { fail(it) })
         }
         ext.metaData.optionsPageUrl?.takeIf { on }?.let { url ->
             sheet.button("Configure") { startActivity(android.content.Intent(this, PageActivity::class.java).putExtra("url", url)) }

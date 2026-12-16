@@ -38,5 +38,7 @@ if (location.hostname === "m.youtube.com" && !/(^|&)f6=/.test(pref)) {
 }
 window.addEventListener("focus", load);
 setInterval(() => {
+  for (const el of document.querySelectorAll("ytm-mobile-topbar-renderer a, ytm-mobile-topbar-renderer button"))
+    if (el.textContent.trim() === "Open App") el.style.display = "none";
   if (prefs.shorts && location.pathname.startsWith("/shorts")) location.replace("/");
 }, 500);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 (2026-12-16)
+- uBlock Origin now appears in the extension manager, where it can be configured
+- "Open App" button hidden; logo spacing fixed
+
 ## 1.5.0 (2026-12-16)
 Fixes: offline playback, hide toggles not applying, blank screen after the page process is killed, new-window links, slow startup, duplicate screens from the dock, and intents opening arbitrary addresses.
 
