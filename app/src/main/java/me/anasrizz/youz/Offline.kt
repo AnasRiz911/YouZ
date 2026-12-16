@@ -18,7 +18,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
-import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerControlView
 
 class Mp3Service : MediaSessionService() {
