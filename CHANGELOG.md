@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-12-16)
+- Removed custom styling that broke YouTube's layout and controls; YouTube's dark theme is used instead
+- Faster splash, and returning Home no longer reloads the page
+- Playback notification shows the title and a working play/pause button
+- Offline player controls sized correctly
+
 ## 1.2.0 (2026-12-16)
 - Floating pill dock: Home, Subs, You, Offline and YouZ
 - YouTube's bottom bar hidden in favor of the dock

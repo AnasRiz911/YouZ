@@ -42,7 +42,7 @@ object Ui {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(32, 12, 32, 24) }
         fun web(url: String?) = activity.startActivity(Intent(activity, MainActivity::class.java).putExtra("url", url))
         val items = listOf<Pair<String, () -> Unit>>(
-            "Home" to { web("https://m.youtube.com/") },
+            "Home" to { web(if (current == "Home") "https://m.youtube.com/" else null) },
             "Subs" to { web("https://m.youtube.com/feed/subscriptions") },
             "You" to { web("https://m.youtube.com/feed/library") },
             "Offline" to { activity.startActivity(Intent(activity, OfflineActivity::class.java)) },

@@ -68,7 +68,7 @@ class OfflineActivity : ComponentActivity() {
             setBackgroundColor(Ui.BG)
             addView(Ui.button(context, "Add MP3 files") { picker.launch(arrayOf("audio/*")) })
             addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(controls)
+            addView(controls, LinearLayout.LayoutParams(-1, (150 * resources.displayMetrics.density).toInt()))
         }
         setContentView(Ui.withDock(this, "Offline", content))
         list.setOnItemClickListener { _, _, index, _ ->

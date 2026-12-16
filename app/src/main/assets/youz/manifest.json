@@ -1,4 +1,4 @@
-{ "manifest_version": 2, "name": "YouZ Controls", "version": "1.2",
+{ "manifest_version": 2, "name": "YouZ Controls", "version": "1.3",
   "browser_specific_settings": { "gecko": { "id": "controls@youz.anasrizz.me" } },
   "permissions": ["nativeMessaging", "geckoViewAddons", "*://*.youtube.com/*"],
   "background": { "scripts": ["bg.js"] },

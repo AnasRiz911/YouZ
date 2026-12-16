@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         private var runtime: GeckoRuntime? = null
         var media: MediaSession? = null
+        var playing = false
+        var title = "YouZ"
     }
     private lateinit var session: GeckoSession
     private var canGoBack = false
@@ -28,7 +30,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val rt = runtime ?: GeckoRuntime.create(applicationContext).also { runtime = it }
+        val rt = runtime ?: GeckoRuntime.create(applicationContext, GeckoRuntimeSettings.Builder()
+            .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_DARK).build()).also { runtime = it }
         session = GeckoSession(GeckoSessionSettings.Builder().suspendMediaWhenInactive(false).build())
 
         val dock = Ui.dock(this, "Home")
@@ -48,20 +51,20 @@ class MainActivity : ComponentActivity() {
             addView(mark, FrameLayout.LayoutParams(576, 576, Gravity.CENTER))
         }
         setContentView(FrameLayout(this).apply { addView(root); addView(splash) })
-        mark.animate().scaleX(1f).scaleY(1f).rotation(0f).setInterpolator(OvershootInterpolator(2f)).setDuration(700)
+        mark.animate().scaleX(1f).scaleY(1f).rotation(0f).setInterpolator(OvershootInterpolator(2f)).setDuration(350)
         var revealed = false
         val reveal = Runnable {
             if (revealed) return@Runnable
             revealed = true
-            mark.animate().scaleX(4f).scaleY(4f).setDuration(450)
-            splash.animate().alpha(0f).setDuration(450).withEndAction { splash.visibility = View.GONE }
+            mark.animate().scaleX(4f).scaleY(4f).setDuration(250)
+            splash.animate().alpha(0f).setDuration(250).withEndAction { splash.visibility = View.GONE }
             root.scaleX = .92f
             root.scaleY = .92f
-            root.animate().scaleX(1f).scaleY(1f).setDuration(500)
+            root.animate().scaleX(1f).scaleY(1f).setDuration(250)
         }
-        splash.postDelayed(reveal, 4000)
+        splash.postDelayed(reveal, 1500)
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
-            override fun onPageStop(s: GeckoSession, success: Boolean) { splash.postDelayed(reveal, 300) }
+            override fun onPageStop(s: GeckoSession, success: Boolean) { splash.post(reveal) }
         }
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
@@ -80,11 +83,17 @@ class MainActivity : ComponentActivity() {
             }
         }
         session.mediaSessionDelegate = object : MediaSession.Delegate {
-            override fun onPlay(s: GeckoSession, m: MediaSession) {
-                media = m
-                startForegroundService(Intent(applicationContext, WebAudioService::class.java))
+            private fun update() {
+                runCatching { startForegroundService(Intent(applicationContext, WebAudioService::class.java)) }
+            }
+            override fun onPlay(s: GeckoSession, m: MediaSession) { media = m; playing = true; update() }
+            override fun onPause(s: GeckoSession, m: MediaSession) { playing = false; update() }
+            override fun onMetadata(s: GeckoSession, m: MediaSession, data: MediaSession.Metadata) {
+                title = data.title ?: "YouZ"
+                if (playing) update()
             }
             override fun onDeactivated(s: GeckoSession, m: MediaSession) {
+                playing = false
                 stopService(Intent(applicationContext, WebAudioService::class.java))
             }
         }
