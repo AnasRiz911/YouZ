@@ -30,7 +30,7 @@ jobs:
           profile: pixel_5
           script: |
             mkdir -p test docs/images
-            adb install app/build/outputs/apk/release/app-release.apk || echo 'failed: adb install app/build/outputs/apk/release/app-release.apk' >> test/errors.txt
+            adb install -g app/build/outputs/apk/release/app-release.apk || echo 'failed: adb install app/build/outputs/apk/release/app-release.apk' >> test/errors.txt
             adb root && sleep 5 || echo 'failed: adb root && sleep 5' >> test/errors.txt
             adb shell am start -W -n me.anasrizz.youz/.MainActivity && sleep 20 || echo 'failed: adb shell am start -W -n me.anasrizz.youz/.MainActivity && sleep 20' >> test/errors.txt
             adb exec-out screencap -p > test/early.png && sleep 50 || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
