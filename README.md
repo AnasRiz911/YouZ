@@ -8,7 +8,7 @@
 |---|---|
 | <img src="docs/images/home.png" alt="Home screen with the pill dock" width="260"> | <img src="docs/images/youz.png" alt="YouZ menu" width="260"> |
 
-*Version 1.2.0 on an Android emulator, signed out.*
+*Version 1.2.1 on an Android emulator, signed out.*
 
 ## Features
 - uBlock Origin ad and tracker blocking
