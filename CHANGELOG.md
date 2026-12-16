@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.2 (2026-12-16)
+- Fullscreen video rotates to landscape (vertical videos stay upright)
+
 ## 1.6.1 (2026-12-16)
 - Spacing between offline player buttons
 

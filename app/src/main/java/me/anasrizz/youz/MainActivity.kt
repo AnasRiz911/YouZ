@@ -2,6 +2,7 @@ package me.anasrizz.youz
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -57,6 +58,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var session: GeckoSession
     private var canGoBack = false
     private var fullScreen = false
+    private var tallVideo = false
+
+    // Fullscreen follows the video's shape; the sensor picks which way up.
+    private fun orient() {
+        requestedOrientation = when {
+            !fullScreen -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            tallVideo -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -134,6 +145,7 @@ class MainActivity : ComponentActivity() {
             }
             override fun onFullScreen(s: GeckoSession, on: Boolean) {
                 fullScreen = on
+                orient()
                 dock.visibility = if (on) View.GONE else View.VISIBLE
                 root.fitsSystemWindows = !on
                 if (on) root.setPadding(0, 0, 0, 0) else root.requestApplyInsets()
@@ -152,6 +164,10 @@ class MainActivity : ComponentActivity() {
             override fun onMetadata(s: GeckoSession, m: MediaSession, data: MediaSession.Metadata) {
                 title = data.title ?: "YouZ"
                 if (playing) update()
+            }
+            override fun onFullscreen(s: GeckoSession, m: MediaSession, enabled: Boolean, meta: MediaSession.ElementMetadata?) {
+                tallVideo = enabled && meta != null && meta.height > meta.width
+                orient()
             }
             override fun onDeactivated(s: GeckoSession, m: MediaSession) {
                 playing = false
