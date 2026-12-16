@@ -19,7 +19,7 @@ class WebAudioService : Service() {
         fun action(name: String) = Notification.Action.Builder(null, name.replaceFirstChar { it.uppercase() },
             PendingIntent.getService(this, name.hashCode(), Intent(this, javaClass).setAction(name), PendingIntent.FLAG_IMMUTABLE)).build()
         startForeground(1, Notification.Builder(this, "play")
-            .setSmallIcon(R.drawable.icon).setContentTitle("YouZ is playing")
+            .setSmallIcon(R.drawable.ic_note).setContentTitle("YouZ is playing")
             .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             .addAction(action("play")).addAction(action("pause")).build())
         if (lock == null) lock = getSystemService(PowerManager::class.java)

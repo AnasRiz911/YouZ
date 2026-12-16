@@ -53,7 +53,7 @@ class UpdateWorker(context: Context, params: WorkerParameters) : Worker(context,
         val url = runCatching { Updates.newer() }.getOrNull() ?: return Result.success()
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("update", "Updates", NotificationManager.IMPORTANCE_HIGH))
-        manager.notify(2, Notification.Builder(applicationContext, "update").setSmallIcon(R.drawable.icon)
+        manager.notify(2, Notification.Builder(applicationContext, "update").setSmallIcon(R.drawable.ic_note)
             .setContentTitle("YouZ update available").setContentText("Tap to download").setAutoCancel(true)
             .setContentIntent(PendingIntent.getActivity(applicationContext, 0, Intent(Intent.ACTION_VIEW, Uri.parse(url)),
                 PendingIntent.FLAG_IMMUTABLE)).build())

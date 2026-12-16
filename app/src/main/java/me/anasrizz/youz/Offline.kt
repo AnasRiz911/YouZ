@@ -1,8 +1,11 @@
 package me.anasrizz.youz
 
+import android.Manifest
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.widget.*
@@ -10,7 +13,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.*
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.session.*
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionToken
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerControlView
 
@@ -22,7 +29,10 @@ class Mp3Service : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build()
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, player).setSessionActivity(PendingIntent.getActivity(
+            this, 3, Intent(this, OfflineActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()
+        setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build()
+            .apply { setSmallIcon(R.drawable.ic_note) })
     }
     override fun onGetSession(info: MediaSession.ControllerInfo) = session
     override fun onTaskRemoved(root: Intent?) {
@@ -50,6 +60,7 @@ class OfflineActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         list = ListView(this)
         controls = PlayerControlView(this).apply { showTimeoutMs = 0 }
         setContentView(LinearLayout(this).apply {

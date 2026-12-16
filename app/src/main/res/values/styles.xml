@@ -1,1 +1,7 @@
-<resources><style name="App" parent="android:Theme.Material.NoActionBar"><item name="android:colorAccent">#FF5252</item></style></resources>
+<resources>
+    <color name="brand">#14121F</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#2EE6C5</item>
+        <item name="android:windowBackground">@drawable/splash</item>
+    </style>
+</resources>
