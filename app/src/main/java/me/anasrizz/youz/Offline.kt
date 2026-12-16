@@ -95,7 +95,7 @@ class OfflineActivity : ComponentActivity() {
         })
         play = Ui.button(this, "Play") { player?.run { if (isPlaying) pause() else play() }; update() }
         fun weighted(button: Button, weight: Float) = button.apply {
-            layoutParams = LinearLayout.LayoutParams(0, -2, weight).apply { setMargins(8, 0, 8, 0) }
+            layoutParams = LinearLayout.LayoutParams(0, -2, weight).apply { setMargins(8, 8, 8, 8) }
         }
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

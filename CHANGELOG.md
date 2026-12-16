@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1 (2026-12-16)
+- Spacing between offline player buttons
+
 ## 1.6.0 (2026-12-16)
 - Colours follow your wallpaper on Android 12 and newer
 - Grouped settings rows, icon dock and calmer buttons
