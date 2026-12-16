@@ -30,8 +30,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val rt = runtime ?: GeckoRuntime.create(applicationContext, GeckoRuntimeSettings.Builder()
-            .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_DARK).build()).also { runtime = it }
+        val rt = runtime ?: GeckoRuntime.create(applicationContext).also { runtime = it }
         session = GeckoSession(GeckoSessionSettings.Builder().suspendMediaWhenInactive(false).build())
 
         val dock = Ui.dock(this, "Home")

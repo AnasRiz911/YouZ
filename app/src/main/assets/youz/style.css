@@ -1,7 +1,7 @@
 /* Layout and controls stay YouTube's own; only branding changes. */
 /* YouZ logo in place of the YouTube logo */
 ytm-mobile-topbar-renderer ytm-home-logo, .mobile-topbar-header-content ytm-logo, ytm-mobile-topbar-renderer #home-icon {
-  width:56px!important; height:40px!important; background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjIwIDI2IDY4IDU2Ij48ZyBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggc3Ryb2tlPSIjZmZmIiBkPSJNMzAsMzhMNDEsNTRMNTIsMzhNNDEsNTRWNzAiLz48cGF0aCBzdHJva2U9IiMyRUU2QzUiIGQ9Ik01OSwzOEg3OEw1OSw3MEg3OCIvPjwvZz48L3N2Zz4=") center/contain no-repeat!important; }
+  width:40px!important; height:40px!important; background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTA4IDEwOCI+PHJlY3Qgd2lkdGg9IjEwOCIgaGVpZ2h0PSIxMDgiIHJ4PSIyNCIgZmlsbD0iIzE0MTIxRiIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBzdHJva2U9IiNmZmYiIGQ9Ik0zMCwzOEw0MSw1NEw1MiwzOE00MSw1NFY3MCIvPjxwYXRoIHN0cm9rZT0iIzJFRTZDNSIgZD0iTTU5LDM4SDc4TDU5LDcwSDc4Ii8+PC9nPjwvc3ZnPgo=") center/contain no-repeat!important; }
 ytm-home-logo > *, ytm-logo > *, ytm-mobile-topbar-renderer #home-icon > * { opacity:0!important; }
 /* The YouZ dock replaces YouTube's bottom bar. */
 ytm-pivot-bar-renderer { display:none!important; }

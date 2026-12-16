@@ -1,7 +1,10 @@
 # Changelog
 
+## 1.2.2 (2026-12-16)
+- Top bar logo is visible in both light and dark themes
+
 ## 1.2.1 (2026-12-16)
-- Removed custom styling that broke YouTube's layout and controls; YouTube's dark theme is used instead
+- Removed custom styling that broke YouTube's layout and controls; YouTube's own theme is used instead
 - Faster splash, and returning Home no longer reloads the page
 - Playback notification shows the title and a working play/pause button
 - Offline player controls sized correctly
