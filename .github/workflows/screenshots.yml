@@ -29,20 +29,21 @@ jobs:
           target: default
           profile: pixel_5
           script: |
-            adb install app/build/outputs/apk/release/app-release.apk
-            adb root && sleep 5
-            adb shell am start -W -n me.anasrizz.youz/.MainActivity && sleep 20
-            mkdir -p test && adb exec-out screencap -p > test/early.png && sleep 50
-            adb exec-out screencap -p > docs/images/home.png
-            adb shell am start -n me.anasrizz.youz/.OfflineActivity && sleep 8
-            adb exec-out screencap -p > docs/images/offline.png
-            adb shell am start -n me.anasrizz.youz/.MenuActivity && sleep 8
-            adb exec-out screencap -p > docs/images/youz.png
-            adb shell am start -n me.anasrizz.youz/.ExtensionsActivity && sleep 8
-            adb exec-out screencap -p > test/extensions.png
-            adb shell am start -W -a android.intent.action.VIEW -d https://youtu.be/aqz-KE-bpKQ me.anasrizz.youz && sleep 30
-            adb exec-out screencap -p > test/video.png
-            adb logcat -d -b crash > test/crash.txt
+            mkdir -p test docs/images
+            adb install app/build/outputs/apk/release/app-release.apk || echo 'failed: adb install app/build/outputs/apk/release/app-release.apk' >> test/errors.txt
+            adb root && sleep 5 || echo 'failed: adb root && sleep 5' >> test/errors.txt
+            adb shell am start -W -n me.anasrizz.youz/.MainActivity && sleep 20 || echo 'failed: adb shell am start -W -n me.anasrizz.youz/.MainActivity && sleep 20' >> test/errors.txt
+            adb exec-out screencap -p > test/early.png && sleep 50 || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
+            adb exec-out screencap -p > docs/images/home.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
+            adb shell am start -n me.anasrizz.youz/.OfflineActivity && sleep 8 || echo 'failed: adb shell am start -n me.anasrizz.youz/.OfflineActivity && sleep 8' >> test/errors.txt
+            adb exec-out screencap -p > docs/images/offline.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
+            adb shell am start -n me.anasrizz.youz/.MenuActivity && sleep 8 || echo 'failed: adb shell am start -n me.anasrizz.youz/.MenuActivity && sleep 8' >> test/errors.txt
+            adb exec-out screencap -p > docs/images/youz.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
+            adb shell am start -n me.anasrizz.youz/.ExtensionsActivity && sleep 8 || echo 'failed: adb shell am start -n me.anasrizz.youz/.ExtensionsActivity && sleep 8' >> test/errors.txt
+            adb exec-out screencap -p > test/extensions.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
+            adb shell am start -W -a android.intent.action.VIEW -d https://youtu.be/aqz-KE-bpKQ me.anasrizz.youz && sleep 30 || echo 'failed: adb shell am start -W -a android.intent.action.VIEW -d https://youtu.be/aqz-KE-bpKQ me.anasrizz.youz && sleep 30' >> test/errors.txt
+            adb exec-out screencap -p > test/video.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
+            adb logcat -d -b crash > test/crash.txt || echo 'failed: adb logcat -d -b crash' >> test/errors.txt
       - name: Save screenshots
         run: |
           git config user.name github-actions && git config user.email github-actions@github.com
