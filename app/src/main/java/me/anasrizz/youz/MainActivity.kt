@@ -7,7 +7,10 @@ import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.widget.Button
+import android.view.Gravity
+import android.view.animation.OvershootInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -28,15 +31,45 @@ class MainActivity : ComponentActivity() {
         val rt = runtime ?: GeckoRuntime.create(applicationContext).also { runtime = it }
         session = GeckoSession(GeckoSessionSettings.Builder().suspendMediaWhenInactive(false).build())
 
-        val menu = Button(this).apply { text = "YouZ menu"; setOnClickListener { startActivity(Intent(context, MenuActivity::class.java)) } }
+        val menu = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(32, 8, 24, 8)
+            addView(ImageView(context).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(128, 128))
+            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            addView(Ui.button(context, "YouZ menu") { startActivity(Intent(context, MenuActivity::class.java)) },
+                LinearLayout.LayoutParams(-2, -2))
+        }
         val view = GeckoView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
+            setBackgroundColor(Ui.BG)
             addView(menu, LinearLayout.LayoutParams(-1, -2))
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
         }
-        setContentView(root)
+        // Splash: the logo springs in, then grows and fades into the loaded UI.
+        val mark = ImageView(this).apply { setImageResource(R.drawable.logo); scaleX = .2f; scaleY = .2f; rotation = -30f }
+        val splash = FrameLayout(this).apply {
+            setBackgroundColor(Ui.BG)
+            isClickable = true
+            addView(mark, FrameLayout.LayoutParams(576, 576, Gravity.CENTER))
+        }
+        setContentView(FrameLayout(this).apply { addView(root); addView(splash) })
+        mark.animate().scaleX(1f).scaleY(1f).rotation(0f).setInterpolator(OvershootInterpolator(2f)).setDuration(700)
+        var revealed = false
+        val reveal = Runnable {
+            if (revealed) return@Runnable
+            revealed = true
+            mark.animate().scaleX(4f).scaleY(4f).setDuration(450)
+            splash.animate().alpha(0f).setDuration(450).withEndAction { splash.visibility = View.GONE }
+            root.scaleX = .92f
+            root.scaleY = .92f
+            root.animate().scaleX(1f).scaleY(1f).setDuration(500)
+        }
+        splash.postDelayed(reveal, 4000)
+        session.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onPageStop(s: GeckoSession, success: Boolean) { splash.postDelayed(reveal, 300) }
+        }
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onCanGoBack(s: GeckoSession, value: Boolean) { canGoBack = value }

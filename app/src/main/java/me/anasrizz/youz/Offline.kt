@@ -65,7 +65,9 @@ class OfflineActivity : ComponentActivity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
-            addView(Button(context).apply { text = "Add MP3 files"; setOnClickListener { picker.launch(arrayOf("audio/*")) } })
+            setPadding(32, 32, 32, 32)
+            setBackgroundColor(Ui.BG)
+            addView(Ui.button(context, "Add MP3 files") { picker.launch(arrayOf("audio/*")) })
             addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(controls)
         })

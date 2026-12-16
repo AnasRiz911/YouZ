@@ -10,9 +10,9 @@ class MenuActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val prefs = getSharedPreferences("youz", MODE_PRIVATE)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 48, 48, 48) }
-        fun title(t: String) = box.addView(TextView(this).apply { text = t; textSize = 20f; setPadding(0, 40, 0, 12) })
-        fun button(t: String, run: () -> Unit) = box.addView(Button(this).apply { text = t; setOnClickListener { run() } })
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 48, 48, 48); setBackgroundColor(Ui.BG) }
+        fun title(t: String) = box.addView(TextView(this).apply { text = t; textSize = 24f; setTextColor(Ui.ACCENT); setPadding(0, 40, 0, 12) })
+        fun button(t: String, run: () -> Unit) = box.addView(Ui.button(this, t, run))
         fun open(url: String) { startActivity(Intent(this, MainActivity::class.java).putExtra("url", url)); finish() }
 
         title("Account")
@@ -26,7 +26,9 @@ class MenuActivity : ComponentActivity() {
         listOf("shorts" to "Entire Shorts feed", "comments" to "Comments", "related" to "Related videos",
             "home" to "Home feed", "endcards" to "End-screen cards").forEach { (key, label) ->
             box.addView(Switch(this).apply {
-                text = label; isChecked = prefs.getBoolean(key, false); setPadding(0, 16, 0, 16)
+                text = label; isChecked = prefs.getBoolean(key, false); setPadding(40, 32, 40, 32)
+                background = Ui.round(Ui.CARD)
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 8, 0, 8) }
                 setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(key, on).apply() }
             })
         }
@@ -46,7 +48,11 @@ class MenuActivity : ComponentActivity() {
                 "restrict ad blocking and background play.\n\nIncludes uBlock Origin by Raymond Hill (GPLv3, github.com/gorhill/uBlock) " +
                 "and Mozilla GeckoView (MPL 2.0). Provided as is, without warranty.").setPositiveButton("OK", null).show()
         }
-        setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(box) })
+        setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(Ui.BG); addView(box) })
+        for (i in 0 until box.childCount) box.getChildAt(i).run {
+            alpha = 0f; translationY = 60f
+            animate().alpha(1f).translationY(0f).setStartDelay(i * 30L).setDuration(300)
+        }
     }
 
     override fun onResume() { super.onResume(); Updates.check(this) }
