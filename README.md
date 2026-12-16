@@ -4,9 +4,9 @@
 <p align="center"><a href="https://github.com/AnasRiz911/YouZ/releases/latest"><b>Download the latest APK</b></a></p>
 
 ## Screenshots
-| Home | YouZ menu |
-|---|---|
-| <img src="docs/images/home.png" alt="Home screen with the pill dock" width="260"> | <img src="docs/images/youz.png" alt="YouZ menu" width="260"> |
+| Home | YouZ menu | Offline player |
+|---|---|---|
+| <img src="docs/images/home.png" alt="Home screen with the pill dock" width="260"> | <img src="docs/images/youz.png" alt="YouZ menu" width="260"> | <img src="docs/images/offline.png" alt="Offline player" width="260"> |
 
 *Version 1.4.0 on an Android emulator, signed out.*
 
@@ -41,7 +41,7 @@ Versions are `major.minor.patch`, set in [`version.properties`](version.properti
 
 ## Project layout
 | Path | Contents |
-|---|---|
+|---|---|---|
 | `app/src/main/java` | App code |
 | `app/src/main/assets/youz` | Hide toggles and background-play script |
 | `app/src/main/res` | Logo, splash and theme |
