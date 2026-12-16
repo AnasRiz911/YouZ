@@ -1,28 +1,45 @@
-# YouZ
-Unofficial YouTube client for Android (arm64, Android 8+) with uBlock Origin, hide toggles, background play and an offline MP3 player.
-
-**Release:** raise the numbers in `version.properties` and push to `main`. Installed apps then prompt to update.
-
-Developer: Anas Rizwan (anasrizz@proton.me)
+<p align="center"><img src="docs/images/logo.svg" alt="YouZ logo" width="140"></p>
+<h1 align="center">YouZ</h1>
+<p align="center">An unofficial YouTube client for Android with uBlock Origin built in.</p>
+<p align="center"><a href="https://github.com/AnasRiz911/YouZ/releases/latest"><b>Download the latest APK</b></a></p>
 
 ## Features
-- YouTube mobile site with uBlock Origin built in
+- uBlock Origin ad and tracker blocking
 - Toggles to hide Shorts, comments, related videos, home feed, end cards, or your own CSS selectors
+- Account sign-in, switching and sign-out
 - Background playback
 - Offline player for audio files already on your device, with a playback notification
 - Update prompt when a new release is published
 
 YouZ does not download media from YouTube.
 
+## Install
+1. Download the APK from the [latest release](https://github.com/AnasRiz911/YouZ/releases/latest).
+2. Open it and allow installation from your browser when Android asks.
+
+Needs Android 8 or newer on a 64-bit (arm64) device.
+
+## Splash screen
+<img src="docs/images/splash.svg" alt="Illustration of the YouZ splash screen" width="200">
+
+*Illustration, not a device screenshot.*
+
+## Releasing a new version
+Versions are `major.minor.patch`, set in [`version.properties`](version.properties). The Android version code is `major × 10000 + minor × 100 + patch`.
+
+1. Raise the version and add an entry to the [changelog](CHANGELOG.md).
+2. Push to `main`. GitHub Actions builds, signs and publishes the release.
+
+## Project layout
+| Path | Contents |
+|---|---|
+| `app/src/main/java` | App code |
+| `app/src/main/assets/youz` | Hide toggles and background-play script |
+| `app/src/main/res` | Logo, splash and theme |
+| `.github/workflows` | Release build |
+
+## Developer
+**Anas Rizwan** · [anasrizz@proton.me](mailto:anasrizz@proton.me) · [@AnasRiz911](https://github.com/AnasRiz911)
+
 ## Legal
-YouZ is an unofficial, independent app. It is not affiliated with, sponsored or endorsed by YouTube or Google LLC. "YouTube" is a trademark of Google LLC.
-
-Your use of YouTube through this app remains subject to the YouTube Terms of Service, which restrict ad blocking and background playback. Using these features is at your own risk, including possible action against your account.
-
-Only add audio you own or have permission to use.
-
-**Privacy:** YouZ has no analytics and no servers of its own. It contacts YouTube/Google, GitHub (update checks), and whatever uBlock Origin fetches for its filter lists. Sign-in happens on Google's own page.
-
-**Third-party software:** [uBlock Origin](https://github.com/gorhill/uBlock) (GPLv3), [Mozilla GeckoView](https://mozilla.github.io/geckoview/) (MPL 2.0), AndroidX and Media3 (Apache 2.0). Each remains under its own license.
-
-The software is provided "as is", without warranty of any kind.
+See [LEGAL.md](LEGAL.md). YouZ is not affiliated with YouTube or Google.
