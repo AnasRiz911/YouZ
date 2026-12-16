@@ -1,6 +1,5 @@
 package me.anasrizz.youz
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.*
@@ -19,6 +18,9 @@ class MenuActivity : ComponentActivity() {
         button("Sign in / switch account") { open("https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fm.youtube.com") }
         button("Sign out") { open("https://m.youtube.com/logout") }
 
+        title("Extensions")
+        button("Manage extensions") { startActivity(Intent(this, ExtensionsActivity::class.java)) }
+
         title("Offline")
         button("Offline MP3 player") { startActivity(Intent(this, OfflineActivity::class.java)) }
 
@@ -36,17 +38,17 @@ class MenuActivity : ComponentActivity() {
         box.addView(custom)
         button("Save selectors") {
             prefs.edit().putString("custom", custom.text.toString()).apply()
-            Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
+            Sheet(this, "Saved", "Reload the page to apply.").button("OK").show()
         }
 
         title("App")
         button("Check for update") { Updates.check(this, true) }
         button("Developer and legal") {
-            AlertDialog.Builder(this).setTitle("YouZ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").setMessage(
+            Sheet(this, "YouZ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 "Developer: Anas Rizwan\nanasrizz@proton.me\n\nYouZ is an unofficial client. It is not affiliated with or endorsed by " +
                 "YouTube or Google; YouTube is their trademark. Your use of YouTube is subject to its Terms of Service, which " +
                 "restrict ad blocking and background play.\n\nIncludes uBlock Origin by Raymond Hill (GPLv3, github.com/gorhill/uBlock) " +
-                "and Mozilla GeckoView (MPL 2.0). Provided as is, without warranty.").setPositiveButton("OK", null).show()
+                "and Mozilla GeckoView (MPL 2.0). Provided as is, without warranty.").button("OK").show()
         }
         setContentView(Ui.withDock(this, "YouZ", ScrollView(this).apply { addView(box) }))
     }

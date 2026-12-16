@@ -15,6 +15,7 @@
 - Toggles to hide Shorts, comments, related videos, home feed, end cards, or your own CSS selectors
 - Account sign-in, switching and sign-out
 - Material Expressive style, animated splash and floating pill dock
+- Extension manager, including developer ZIP loading
 - Background playback
 - Offline player for audio files already on your device, with a playback notification
 - Update prompt when a new release is published

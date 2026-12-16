@@ -1,10 +1,11 @@
 package me.anasrizz.youz
 
 import android.app.*
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
+import android.content.pm.PackageInstaller
+import android.os.Build
 import androidx.work.*
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -12,8 +13,6 @@ import org.json.JSONObject
 
 object Updates {
     private const val API = "https://api.github.com/repos/AnasRiz911/YouZ/releases/latest"
-    private var dialog: AlertDialog? = null
-
     /** Returns the download link if the latest release is newer, null if current. Throws if offline. */
     fun newer(): String? {
         val json = JSONObject(URL(API).openConnection().apply { connectTimeout = 10000; readTimeout = 10000 }
@@ -23,22 +22,61 @@ object Updates {
         return json.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
     }
 
+    private var sheet: Sheet? = null
+
     fun check(activity: Activity, manual: Boolean = false) {
+        if (sheet?.showing == true && sheet?.owner == activity) return
+        val waiting = if (manual) Sheet(activity, "Checking for update").also { it.progress(); it.show() } else null
+        sheet = waiting
         Thread {
             val result = runCatching { newer() }
             activity.runOnUiThread {
+                waiting?.dismiss()
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                if (sheet?.showing == true && sheet?.owner == activity) return@runOnUiThread
                 val url = result.getOrNull()
-                if (url != null) {
-                    if (dialog?.isShowing == true && dialog?.ownerActivity == activity) return@runOnUiThread
-                    dialog = AlertDialog.Builder(activity).setTitle("Update required")
-                        .setMessage("A new version of YouZ is available.").setCancelable(false)
-                        .setPositiveButton("Download") { _, _ -> activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                        .create().apply { setOwnerActivity(activity); show() }
-                } else if (manual) Toast.makeText(activity,
-                    if (result.isSuccess) "You are up to date" else "Could not check for updates", Toast.LENGTH_SHORT).show()
+                if (url != null) offer(activity, url)
+                else if (manual) sheet = Sheet(activity, if (result.isSuccess) "You're up to date" else "Could not check",
+                    if (result.isSuccess) "YouZ ${BuildConfig.VERSION_NAME} is the latest version." else "Check your connection and try again.")
+                    .button("OK").show()
             }
         }.start()
+    }
+
+    private fun offer(activity: Activity, url: String) {
+        val offer = Sheet(activity, "Update required", "A new version of YouZ is ready.", false)
+        var busy = false
+        var bar: android.widget.ProgressBar? = null
+        offer.button("Update now", false) {
+            if (busy) return@button
+            busy = true
+            offer.message("Downloading…")
+            if (bar == null) bar = offer.progress()
+            Thread {
+                val result = runCatching { install(activity.applicationContext, url) }
+                activity.runOnUiThread {
+                    busy = false
+                    offer.message(if (result.isSuccess) "Confirm the installation when Android asks. Tap Update now to retry."
+                        else "Download failed. Tap Update now to retry.")
+                }
+            }.start()
+        }
+        sheet = offer.show()
+    }
+
+    /** Downloads the APK inside the app and hands it to Android's installer. */
+    private fun install(context: Context, url: String) {
+        val installer = context.packageManager.packageInstaller
+        val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
+        installer.openSession(id).use { session ->
+            session.openWrite("youz", 0, -1).use { out ->
+                URL(url).openStream().use { it.copyTo(out) }
+                session.fsync(out)
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            session.commit(PendingIntent.getBroadcast(context, id, Intent(context, InstallReceiver::class.java), flags).intentSender)
+        }
     }
 
     fun schedule(context: Context) {
@@ -50,13 +88,21 @@ object Updates {
 
 class UpdateWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        val url = runCatching { Updates.newer() }.getOrNull() ?: return Result.success()
+        runCatching { Updates.newer() }.getOrNull() ?: return Result.success()
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("update", "Updates", NotificationManager.IMPORTANCE_HIGH))
         manager.notify(2, Notification.Builder(applicationContext, "update").setSmallIcon(R.drawable.ic_note)
-            .setContentTitle("YouZ update available").setContentText("Tap to download").setAutoCancel(true)
-            .setContentIntent(PendingIntent.getActivity(applicationContext, 0, Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+            .setContentTitle("YouZ update available").setContentText("Tap to update").setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(applicationContext, 0, Intent(applicationContext, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE)).build())
         return Result.success()
+    }
+}
+
+class InstallReceiver : BroadcastReceiver() {
+    @Suppress("DEPRECATION")
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) != PackageInstaller.STATUS_PENDING_USER_ACTION) return
+        intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

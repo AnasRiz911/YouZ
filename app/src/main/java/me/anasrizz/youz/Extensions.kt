@@ -1,0 +1,169 @@
+package me.anasrizz.youz
+
+import android.net.Uri
+import android.os.Bundle
+import android.widget.*
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.File
+import java.util.zip.ZipInputStream
+import org.json.JSONArray
+import org.json.JSONObject
+import org.mozilla.geckoview.*
+
+private const val CONTROLS = "controls@youz.anasrizz.me"
+
+class ExtensionsActivity : ComponentActivity() {
+    private lateinit var box: LinearLayout
+    private val controller by lazy { MainActivity.runtime(this).webExtensionController }
+    private val prefs by lazy { getSharedPreferences("youz", MODE_PRIVATE) }
+
+    private val xpiPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val file = File(filesDir, "install.xpi")
+            contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+            install(Uri.fromFile(file).toString())
+        }.onFailure { fail(it) }
+    }
+    private val zipPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { loadDev(uri) }.onFailure { fail(it) }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 48, 48, 48) }
+        setContentView(Ui.withDock(this, "YouZ", ScrollView(this).apply { addView(box) }))
+        controller.promptDelegate = object : WebExtensionController.PromptDelegate {
+            override fun onInstallPromptRequest(extension: WebExtension, permissions: Array<String>,
+                origins: Array<String>, dataCollectionPermissions: Array<String>
+            ): GeckoResult<WebExtension.PermissionPromptResponse> {
+                val result = GeckoResult<WebExtension.PermissionPromptResponse>()
+                fun answer(ok: Boolean) { result.complete(WebExtension.PermissionPromptResponse(ok, false, false)) }
+                Sheet(this@ExtensionsActivity, "Install ${extension.metaData.name}?",
+                    "Permissions:\n" + (permissions + origins).joinToString("\n").ifEmpty { "None" }, false)
+                    .button("Install") { answer(true) }.button("Cancel") { answer(false) }.show()
+                return result
+            }
+        }
+        refresh()
+    }
+
+    private fun title(text: String) = box.addView(TextView(this).apply {
+        this.text = text; textSize = 24f; setTextColor(Ui.ACCENT); setPadding(0, 40, 0, 12)
+    })
+    private fun button(text: String, run: () -> Unit) = box.addView(Ui.button(this, text, run))
+    private fun fail(error: Throwable?) {
+        Sheet(this, "Could not complete", error?.message ?: error.toString()).button("OK").show()
+    }
+    private fun <T> GeckoResult<T>.done() = accept({ refresh() }, { fail(it) })
+    private fun install(url: String) = controller.install(url).done()
+
+    private fun refresh() {
+        controller.list().accept({ installed ->
+            if (isDestroyed) return@accept
+            box.removeAllViews()
+            title("Installed")
+            installed.orEmpty().filter { it.id != CONTROLS }.forEach { ext ->
+                val state = if (ext.metaData.enabled) "On" else "Off"
+                button("${ext.metaData.name} ${ext.metaData.version} · $state") { manage(ext) }
+            }
+            title("Developer extensions")
+            val dev = dev()
+            for (i in 0 until dev.length()) dev.getJSONObject(i).let { item ->
+                val state = if (item.getBoolean("enabled")) "On" else "Off"
+                button("${item.getString("name")} · $state") { manageDev(i) }
+            }
+            title("Add")
+            button("Install from addons.mozilla.org") { fromStore() }
+            button("Install signed XPI or ZIP file") { xpiPicker.launch(arrayOf("*/*")) }
+            button("Load developer ZIP") { zipPicker.launch(arrayOf("*/*")) }
+        }, { fail(it) })
+    }
+
+    private fun manage(ext: WebExtension) {
+        val on = ext.metaData.enabled
+        val sheet = Sheet(this, ext.metaData.name ?: ext.id, ext.metaData.description ?: "")
+        sheet.button(if (on) "Turn off" else "Turn on") {
+            val source = WebExtensionController.EnableSource.USER
+            (if (on) controller.disable(ext, source) else controller.enable(ext, source)).done()
+        }
+        ext.metaData.optionsPageUrl?.takeIf { on }?.let { url ->
+            sheet.button("Configure") { startActivity(android.content.Intent(this, PageActivity::class.java).putExtra("url", url)) }
+        }
+        if (!ext.isBuiltIn) sheet.button("Delete") { controller.uninstall(ext).done() }
+        sheet.button("Close").show()
+    }
+
+    private fun fromStore() {
+        val sheet = Sheet(this, "Add from Mozilla", "Paste the add-on page link or its short name.")
+        val field = sheet.input("ublock-origin")
+        sheet.button("Install") {
+            val text = field.text.toString().trim().trimEnd('/')
+            val slug = text.substringAfter("/addon/", text).substringBefore('/')
+            if (slug.isNotEmpty()) install("https://addons.mozilla.org/firefox/downloads/latest/$slug/latest.xpi")
+        }.button("Cancel").show()
+    }
+
+    // Developer extensions: unsigned ZIPs cannot be installed by Gecko, so their
+    // content scripts and styles are run on YouTube by the YouZ extension.
+    private fun dev() = JSONArray(prefs.getString("dev", "[]"))
+    private fun save(dev: JSONArray) { prefs.edit().putString("dev", dev.toString()).apply(); refresh() }
+
+    private fun loadDev(uri: Uri) {
+        val files = mutableMapOf<String, String>()
+        var total = 0
+        ZipInputStream(contentResolver.openInputStream(uri)!!).use { zip ->
+            generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach { entry ->
+                if (entry.name.substringAfterLast('.') in listOf("json", "js", "css")) {
+                    val text = zip.readBytes().decodeToString()
+                    total += text.length
+                    require(total < 2_000_000) { "Scripts are larger than 2 MB" }
+                    files[entry.name] = text
+                }
+            }
+        }
+        val path = requireNotNull(files.keys.filter { it.endsWith("manifest.json") }.minByOrNull { it.length }) { "No manifest.json" }
+        val root = path.removeSuffix("manifest.json")
+        val manifest = JSONObject(files.getValue(path))
+        val scripts = requireNotNull(manifest.optJSONArray("content_scripts")) { "No content_scripts in manifest" }
+        fun collect(key: String) = (0 until scripts.length()).flatMap { i ->
+            val list = scripts.getJSONObject(i).optJSONArray(key) ?: JSONArray()
+            (0 until list.length()).map { files[root + list.getString(it).removePrefix("/")] ?: "" }
+        }.joinToString("\n;\n")
+        save(dev().put(JSONObject().put("name", manifest.optString("name", "Developer extension"))
+            .put("enabled", true).put("js", collect("js")).put("css", collect("css").replace("\n;\n", "\n"))))
+    }
+
+    private fun manageDev(index: Int) {
+        val all = dev()
+        val item = all.getJSONObject(index)
+        val on = item.getBoolean("enabled")
+        Sheet(this, item.getString("name"), "Runs on YouTube. Reload the page after changes.")
+            .button(if (on) "Turn off" else "Turn on") { save(all.apply { item.put("enabled", !on) }) }
+            .button("Edit code") {
+                val editor = Sheet(this, "Edit", "JavaScript, then CSS")
+                val js = editor.input("JavaScript", item.getString("js"), true)
+                val css = editor.input("CSS", item.getString("css"), true)
+                editor.button("Save") { item.put("js", js.text.toString()).put("css", css.text.toString()); save(all) }
+                    .button("Cancel").show()
+            }
+            .button("Delete") { all.remove(index); save(all) }
+            .button("Close").show()
+    }
+}
+
+/** An extension's own settings page. */
+class PageActivity : ComponentActivity() {
+    private val session = GeckoSession()
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val view = GeckoView(this)
+        session.open(MainActivity.runtime(this))
+        view.setSession(session)
+        session.loadUri(intent.getStringExtra("url")!!)
+        setContentView(Ui.withDock(this, "YouZ", view))
+    }
+
+    override fun onDestroy() { session.close(); super.onDestroy() }
+}

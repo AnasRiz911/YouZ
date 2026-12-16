@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 (2026-12-16)
+- New update sheet, with download and install inside the app
+- Extension manager: turn on or off, configure, delete, install from Mozilla or a signed file
+- Developer ZIPs: content scripts and styles on YouTube, editable in the app
+
 ## 1.2.2 (2026-12-16)
 - Top bar logo is visible in both light and dark themes
 

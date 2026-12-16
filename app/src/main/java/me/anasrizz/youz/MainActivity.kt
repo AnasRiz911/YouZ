@@ -19,7 +19,9 @@ import org.mozilla.geckoview.*
 
 class MainActivity : ComponentActivity() {
     companion object {
-        private var runtime: GeckoRuntime? = null
+        private var instance: GeckoRuntime? = null
+        fun runtime(context: android.content.Context) =
+            instance ?: GeckoRuntime.create(context.applicationContext).also { instance = it }
         var media: MediaSession? = null
         var playing = false
         var title = "YouZ"
@@ -30,7 +32,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val rt = runtime ?: GeckoRuntime.create(applicationContext).also { runtime = it }
+        val rt = runtime(this)
         session = GeckoSession(GeckoSessionSettings.Builder().suspendMediaWhenInactive(false).build())
 
         val dock = Ui.dock(this, "Home")

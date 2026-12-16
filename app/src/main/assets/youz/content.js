@@ -13,6 +13,7 @@ const RULES = {
   endcards: ['.ytp-ce-element', '.ytp-endscreen-content']
 };
 let prefs = {};
+let ran = false;
 const style = document.createElement("style");
 async function load() {
   try { prefs = JSON.parse(await browser.runtime.sendMessage("prefs")); } catch (e) { return; }
@@ -20,7 +21,13 @@ async function load() {
     .concat((prefs.custom || "").split("\n").map(s => s.trim()).filter(Boolean));
   // One rule per selector, so a bad custom selector cannot break the rest.
   style.textContent = list.map(s => s + "{display:none!important}").join("\n");
+  const dev = JSON.parse(prefs.dev || "[]").filter(x => x.enabled);
+  style.textContent += "\n" + dev.map(x => x.css).join("\n");
   document.documentElement.appendChild(style);
+  if (!ran) {
+    ran = true;
+    for (const x of dev) { try { eval(x.js); } catch (e) { console.error(x.name, e); } }
+  }
 }
 load();
 document.addEventListener("visibilitychange", load);
