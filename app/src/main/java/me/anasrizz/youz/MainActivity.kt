@@ -31,21 +31,14 @@ class MainActivity : ComponentActivity() {
         val rt = runtime ?: GeckoRuntime.create(applicationContext).also { runtime = it }
         session = GeckoSession(GeckoSessionSettings.Builder().suspendMediaWhenInactive(false).build())
 
-        val menu = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(32, 8, 24, 8)
-            addView(ImageView(context).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(128, 128))
-            addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-            addView(Ui.button(context, "YouZ menu") { startActivity(Intent(context, MenuActivity::class.java)) },
-                LinearLayout.LayoutParams(-2, -2))
-        }
+        val dock = Ui.dock(this, "Home")
         val view = GeckoView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
             setBackgroundColor(Ui.BG)
-            addView(menu, LinearLayout.LayoutParams(-1, -2))
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(dock)
         }
         // Splash: the logo springs in, then grows and fades into the loaded UI.
         val mark = ImageView(this).apply { setImageResource(R.drawable.logo); scaleX = .2f; scaleY = .2f; rotation = -30f }
@@ -77,7 +70,7 @@ class MainActivity : ComponentActivity() {
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onFullScreen(s: GeckoSession, on: Boolean) {
                 fullScreen = on
-                menu.visibility = if (on) View.GONE else View.VISIBLE
+                dock.visibility = if (on) View.GONE else View.VISIBLE
                 root.fitsSystemWindows = !on
                 if (on) root.setPadding(0, 0, 0, 0) else root.requestApplyInsets()
                 if (Build.VERSION.SDK_INT >= 30) window.insetsController?.run {
@@ -109,7 +102,7 @@ class MainActivity : ComponentActivity() {
         session.open(rt)
         view.setSession(session)
         ext.ensureBuiltIn("resource://android/assets/ublock/", "uBlock0@raymondhill.net").accept(
-            { session.loadUri("https://m.youtube.com") }, { session.loadUri("https://m.youtube.com") })
+            { session.loadUri(intent.getStringExtra("url") ?: "https://m.youtube.com") }, { session.loadUri(intent.getStringExtra("url") ?: "https://m.youtube.com") })
 
         onBackPressedDispatcher.addCallback(this) {
             if (fullScreen) session.exitFullScreen() else if (canGoBack) session.goBack() else moveTaskToBack(true)

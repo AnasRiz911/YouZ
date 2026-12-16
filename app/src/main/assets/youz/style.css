@@ -18,3 +18,5 @@ ytm-home-logo > *, ytm-logo > *, ytm-mobile-topbar-renderer #home-icon > * { opa
 @keyframes yz-rise { from { opacity:0; transform:translateY(24px) scale(.96); } }
 @keyframes yz-pop { from { transform:scale(.3) rotate(-25deg); } }
 @media (prefers-reduced-motion: reduce) { * { animation:none!important; } }
+/* The YouZ dock replaces YouTube's bottom bar. */
+ytm-pivot-bar-renderer { display:none!important; }

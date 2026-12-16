@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 (2026-12-16)
+- Floating pill dock: Home, Subs, You, Offline and YouZ
+- YouTube's bottom bar hidden in favor of the dock
+
 ## 1.1.0 (2026-12-16)
 - Material Expressive style for the app and YouTube pages
 - YouZ logo in place of the YouTube logo

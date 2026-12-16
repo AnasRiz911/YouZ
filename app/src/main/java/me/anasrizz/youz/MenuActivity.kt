@@ -48,7 +48,7 @@ class MenuActivity : ComponentActivity() {
                 "restrict ad blocking and background play.\n\nIncludes uBlock Origin by Raymond Hill (GPLv3, github.com/gorhill/uBlock) " +
                 "and Mozilla GeckoView (MPL 2.0). Provided as is, without warranty.").setPositiveButton("OK", null).show()
         }
-        setContentView(ScrollView(this).apply { fitsSystemWindows = true; setBackgroundColor(Ui.BG); addView(box) })
+        setContentView(Ui.withDock(this, "YouZ", ScrollView(this).apply { addView(box) }))
         for (i in 0 until box.childCount) box.getChildAt(i).run {
             alpha = 0f; translationY = 60f
             animate().alpha(1f).translationY(0f).setStartDelay(i * 30L).setDuration(300)

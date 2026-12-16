@@ -62,15 +62,15 @@ class OfflineActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         list = ListView(this)
         controls = PlayerControlView(this).apply { showTimeoutMs = 0 }
-        setContentView(LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
             setPadding(32, 32, 32, 32)
             setBackgroundColor(Ui.BG)
             addView(Ui.button(context, "Add MP3 files") { picker.launch(arrayOf("audio/*")) })
             addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(controls)
-        })
+        }
+        setContentView(Ui.withDock(this, "Offline", content))
         list.setOnItemClickListener { _, _, index, _ ->
             player?.run {
                 setMediaItems(songs.map { (uri, name) -> MediaItem.Builder().setMediaId(uri.toString()).setUri(uri)
