@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.2 (2026-12-16)
+- Fixed uBlock Origin not starting, so ads were not blocked in earlier versions
+
 ## 1.5.1 (2026-12-16)
 - uBlock Origin now appears in the extension manager, where it can be configured
 - "Open App" button hidden; logo spacing fixed

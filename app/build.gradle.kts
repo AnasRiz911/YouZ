@@ -24,6 +24,8 @@ android {
     } }
     buildTypes { release { signingConfig = signingConfigs.getByName("release") } }
     buildFeatures { buildConfig = true }
+    // The default pattern drops folders starting with "_", which removes uBlock Origin's _locales.
+    androidResources { ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" }
     lint { checkReleaseBuilds = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
