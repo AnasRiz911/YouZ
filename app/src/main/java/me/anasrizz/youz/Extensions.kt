@@ -54,9 +54,9 @@ class ExtensionsActivity : ComponentActivity() {
     }
 
     private fun title(text: String) = box.addView(TextView(this).apply {
-        this.text = text; textSize = 24f; setTextColor(Ui.ACCENT); setPadding(0, 40, 0, 12)
+        this.text = text; textSize = 14f; setTextColor(Ui.ACCENT); setPadding(24, 48, 0, 16)
     })
-    private fun button(text: String, run: () -> Unit) = box.addView(Ui.button(this, text, run))
+    private fun button(text: String, run: () -> Unit) = box.addView(Ui.row(this, text, run))
     private fun fail(error: Throwable?) {
         Sheet(this, "Could not complete", error?.message ?: error.toString()).button("OK").show()
     }
@@ -84,6 +84,7 @@ class ExtensionsActivity : ComponentActivity() {
             button("Install from addons.mozilla.org") { fromStore() }
             button("Install signed XPI or ZIP file") { xpiPicker.launch(arrayOf("*/*")) }
             button("Load developer ZIP") { zipPicker.launch(arrayOf("*/*")) }
+            Ui.group(box)
         }, { fail(it) })
     }
 

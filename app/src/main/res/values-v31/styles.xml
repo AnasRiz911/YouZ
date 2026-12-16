@@ -1,9 +1,9 @@
 <resources>
     <style name="App" parent="android:Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#2EE6C5</item>
-        <item name="android:statusBarColor">#14121F</item>
-        <item name="android:navigationBarColor">#14121F</item>
-        <item name="android:windowSplashScreenBackground">@color/brand</item>
+        <item name="android:colorAccent">@android:color/system_accent1_200</item>
+        <item name="android:statusBarColor">@android:color/system_neutral1_900</item>
+        <item name="android:navigationBarColor">@android:color/system_neutral1_900</item>
+        <item name="android:windowSplashScreenBackground">@android:color/system_neutral1_900</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo</item>
     </style>
 </resources>

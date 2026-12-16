@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.view.Gravity
 import android.widget.TextView
+import android.widget.ImageView
+import android.os.Build
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -13,13 +15,48 @@ import android.widget.Button
 import android.widget.LinearLayout
 
 object Ui {
-    val BG = Color.parseColor("#14121F")
-    val CARD = Color.parseColor("#1F1C30")
-    val ACCENT = Color.parseColor("#2EE6C5")
+    var BG = Color.parseColor("#141318")
+        private set
+    var CARD = Color.parseColor("#211F26")
+        private set
+    var TONAL = Color.parseColor("#36343B")
+        private set
+    var ACCENT = Color.parseColor("#D0BCFF")
+        private set
+    var ON_ACCENT = Color.parseColor("#381E72")
+        private set
+
+    /** Android 12 and newer: take the palette from the wallpaper. */
+    fun load(context: Context) {
+        if (Build.VERSION.SDK_INT < 31) return
+        BG = context.getColor(android.R.color.system_neutral1_900)
+        CARD = context.getColor(android.R.color.system_neutral1_800)
+        TONAL = context.getColor(android.R.color.system_neutral2_700)
+        ACCENT = context.getColor(android.R.color.system_accent1_200)
+        ON_ACCENT = context.getColor(android.R.color.system_accent1_800)
+    }
+
+    /** A settings row. Neighbouring rows are joined into one card by group(). */
+    fun row(context: Context, label: String, run: () -> Unit) = button(context, label, run).apply {
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        setPadding(56, 44, 56, 44)
+        tag = "row"
+    }
+
+    fun group(box: LinearLayout) {
+        for (i in 0 until box.childCount) {
+            val view = box.getChildAt(i)
+            if (view.tag != "row") continue
+            val top = if (box.getChildAt(i - 1)?.tag == "row") 12f else 64f
+            val bottom = if (box.getChildAt(i + 1)?.tag == "row") 12f else 64f
+            val shape = round(CARD).apply { cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom) }
+            view.background = RippleDrawable(ColorStateList.valueOf(TONAL), shape, null)
+            view.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 3, 0, 3) }
+        }
+    }
 
     fun round(color: Int, radius: Float = 72f) = GradientDrawable().apply { setColor(color); cornerRadius = radius }
-
-    val TONAL = Color.parseColor("#332F4A")
 
     fun field(edit: android.widget.EditText) = edit.apply {
         background = round(TONAL, 56f)
@@ -37,11 +74,11 @@ object Ui {
     }
 
     fun button(context: Context, label: String, run: () -> Unit) = Button(context).apply {
-        val quiet = label in listOf("Cancel", "Close", "Delete", "Sign out")
+        val quiet = label !in listOf("Update now", "Add MP3 files", "Install", "Save", "Play")
         text = label
         isAllCaps = false
         textSize = 16f
-        setTextColor(if (quiet) ACCENT else BG)
+        setTextColor(if (quiet) ACCENT else ON_ACCENT)
         stateListAnimator = null
         setPadding(48, 24, 48, 24)
         background = RippleDrawable(ColorStateList.valueOf(Color.WHITE), round(if (quiet) TONAL else ACCENT), null)
@@ -54,42 +91,45 @@ object Ui {
         }
     }
 
-    /** Floating pill navigation shared by every screen. */
+    /** Floating navigation shared by every screen. */
     fun dock(activity: Activity, current: String) = LinearLayout(activity).apply {
-        background = round(CARD, 200f)
-        elevation = 16f
-        setPadding(12, 12, 12, 12)
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(32, 12, 32, 24) }
+        load(activity)
+        background = round(CARD, 96f)
+        setPadding(8, 20, 8, 16)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(24, 8, 24, 16) }
         fun go(target: Class<*>, url: String? = null) {
             activity.startActivity(Intent(activity, target).putExtra("url", url)
                 .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
         fun web(url: String?) = go(MainActivity::class.java, url)
-        val items = listOf<Pair<String, () -> Unit>>(
-            "Home" to { web(if (current == "Home") "https://m.youtube.com/" else null) },
-            "Subs" to { web("https://m.youtube.com/feed/subscriptions") },
-            "You" to { web("https://m.youtube.com/feed/library") },
-            "Offline" to { go(OfflineActivity::class.java) },
-            "YouZ" to { go(MenuActivity::class.java) })
-        val tabs = items.map { (label, _) -> TextView(activity).apply { text = label; gravity = Gravity.CENTER; setPadding(0, 28, 0, 28) } }
-        tabs.forEachIndexed { i, tab ->
-            addView(tab, LinearLayout.LayoutParams(0, -2, 1f))
-            tab.tag = items[i].first
-            tab.setOnClickListener {
-                tab.scaleX = .8f
-                tab.scaleY = .8f
-                tab.animate().scaleX(1f).scaleY(1f).setDuration(200)
-                items[i].second()
-            }
+        val items = listOf<Triple<String, Int, () -> Unit>>(
+            Triple("Home", R.drawable.ic_home) { web(if (current == "Home") "https://m.youtube.com/" else null) },
+            Triple("Subs", R.drawable.ic_subs) { web("https://m.youtube.com/feed/subscriptions") },
+            Triple("You", R.drawable.ic_you) { web("https://m.youtube.com/feed/library") },
+            Triple("Offline", R.drawable.ic_note) { go(OfflineActivity::class.java) },
+            Triple("YouZ", R.drawable.ic_tune) { go(MenuActivity::class.java) })
+        items.forEach { (label, icon, run) ->
+            addView(LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                tag = label
+                contentDescription = label
+                addView(ImageView(activity).apply { setImageResource(icon); setPadding(0, 12, 0, 12) },
+                    LinearLayout.LayoutParams(160, 84))
+                addView(TextView(activity).apply { text = label; textSize = 12f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 0) })
+                setOnClickListener { run() }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         highlight(this, current)
     }
 
     fun highlight(dock: LinearLayout, current: String) {
-        for (i in 0 until dock.childCount) (dock.getChildAt(i) as TextView).run {
+        for (i in 0 until dock.childCount) (dock.getChildAt(i) as LinearLayout).run {
             val on = tag == current
-            setTextColor(if (on) BG else Color.WHITE)
-            background = if (on) round(ACCENT, 200f) else null
+            val icon = getChildAt(0) as ImageView
+            icon.background = if (on) round(ACCENT, 100f) else null
+            icon.setColorFilter(if (on) ON_ACCENT else Color.LTGRAY)
+            (getChildAt(1) as TextView).setTextColor(if (on) ACCENT else Color.LTGRAY)
         }
     }
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 (2026-12-16)
+- Colours follow your wallpaper on Android 12 and newer
+- Grouped settings rows, icon dock and calmer buttons
+
 ## 1.5.3 (2026-12-16)
 - Update download shows percentage and size
 
