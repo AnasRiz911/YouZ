@@ -1,0 +1,4 @@
+*.jks
+build/
+.gradle/
+app/src/main/assets/ublock/

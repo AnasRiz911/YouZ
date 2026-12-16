@@ -1,0 +1,30 @@
+// Keep playback alive: the page must not learn that it was hidden.
+const doc = document.wrappedJSObject;
+for (const [key, value] of [["hidden", false], ["visibilityState", "visible"]])
+  Object.defineProperty(doc, key, { configurable: true, get: exportFunction(() => value, window) });
+window.addEventListener("visibilitychange", e => e.stopImmediatePropagation(), true);
+
+const RULES = {
+  shorts: ['ytm-reel-shelf-renderer', 'ytm-shorts-lockup-view-model', 'ytm-pivot-bar-item-renderer:has(.pivot-shorts)',
+    'ytm-rich-section-renderer:has(a[href^="/shorts"])', 'ytm-video-with-context-renderer:has(a[href^="/shorts"])'],
+  comments: ['ytm-comments-entry-point-header-renderer', 'ytm-comment-section-renderer', 'ytm-item-section-renderer[section-identifier="comments-entry-point"]'],
+  related: ['ytm-item-section-renderer[section-identifier="related-items"]'],
+  home: ['ytm-browse ytm-rich-grid-renderer'],
+  endcards: ['.ytp-ce-element', '.ytp-endscreen-content']
+};
+let prefs = {};
+const style = document.createElement("style");
+async function load() {
+  try { prefs = JSON.parse(await browser.runtime.sendMessage("prefs")); } catch (e) { return; }
+  const list = Object.keys(RULES).filter(k => prefs[k]).flatMap(k => RULES[k])
+    .concat((prefs.custom || "").split("\n").map(s => s.trim()).filter(Boolean));
+  // One rule per selector, so a bad custom selector cannot break the rest.
+  style.textContent = list.map(s => s + "{display:none!important}").join("\n");
+  document.documentElement.appendChild(style);
+}
+load();
+document.addEventListener("visibilitychange", load);
+window.addEventListener("focus", load);
+setInterval(() => {
+  if (prefs.shorts && location.pathname.startsWith("/shorts")) location.replace("/");
+}, 500);
