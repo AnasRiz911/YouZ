@@ -55,7 +55,7 @@ private val choices = listOf(
 
 /** Two steps: paste a link and check it, then pick exactly what to save. */
 @Composable
-fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
+fun DownloadDialog(initialUrl: String, autoCheck: Boolean = false, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf(initialUrl) }
@@ -65,6 +65,15 @@ fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
     var height by remember { mutableIntStateOf(720) }
     val playlistOnly = url.contains("/playlist")
     var wholePlaylist by remember { mutableStateOf(url.contains("list=")) }
+    // Opened from Share: read the link straight away so the quality choices are already showing.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (autoCheck && url.isNotEmpty() && info == null) {
+            busy = true
+            runCatching { if (playlistOnly) Downloader.Info("Playlist", "", 0) else Downloader.info(ctx, url) }.onSuccess { info = it }
+                .onFailure { error = (it.message ?: "Could not read that link").lines().last { s -> s.isNotBlank() }.take(160) }
+            busy = false
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(32.dp),

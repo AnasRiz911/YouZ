@@ -180,12 +180,10 @@ class MainActivity : ComponentActivity() {
         // YouTube's Share button uses the web Share API, which Gecko hands to the app as a prompt; without this it silently does nothing.
         session.promptDelegate = object : GeckoSession.PromptDelegate {
             override fun onSharePrompt(s: GeckoSession, prompt: GeckoSession.PromptDelegate.SharePrompt): GeckoResult<GeckoSession.PromptDelegate.PromptResponse>? {
-                val body = listOfNotNull(prompt.text?.takeIf { it.isNotBlank() }, prompt.uri?.takeIf { it.isNotBlank() }).joinToString("\n").ifEmpty { pageUrl }
-                val ok = runCatching {
-                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, prompt.title).putExtra(Intent.EXTRA_TEXT, body), "Share"))
-                }.isSuccess
-                return GeckoResult.fromValue(prompt.confirm(if (ok) GeckoSession.PromptDelegate.SharePrompt.Result.SUCCESS else GeckoSession.PromptDelegate.SharePrompt.Result.FAILURE))
+                val link = prompt.uri?.takeIf { it.startsWith("http") }
+                    ?: Regex("https?://\\S+").find(prompt.text.orEmpty())?.value ?: pageUrl
+                ShareSheet.show(this@MainActivity, link, prompt.title)
+                return GeckoResult.fromValue(prompt.confirm(GeckoSession.PromptDelegate.SharePrompt.Result.SUCCESS))
             }
         }
         session.mediaSessionDelegate = object : MediaSession.Delegate {

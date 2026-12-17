@@ -18,10 +18,7 @@ class MenuActivity : ComponentActivity() {
         button("Customise dock and look") { startActivity(Intent(this, CustomizeActivity::class.java)) }
 
         title("This page")
-        button("Share") {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, MainActivity.pageUrl.ifEmpty { "https://m.youtube.com" }), "Share"))
-        }
+        button("Share or download") { ShareSheet.show(this, MainActivity.pageUrl) }
         button("Reload") { MainActivity.dirty = true; open("") }
 
         title("Account")

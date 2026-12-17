@@ -137,10 +137,7 @@ object Ui {
                 "You" -> R.drawable.ic_you to { web("https://m.youtube.com/feed/library") }
                 "History" -> R.drawable.ic_history to { web("https://m.youtube.com/feed/history") }
                 "Offline" -> R.drawable.ic_note to { go(OfflineActivity::class.java) }
-                "Share" -> R.drawable.ic_share to {
-                    activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, MainActivity.pageUrl.ifEmpty { "https://m.youtube.com" }), "Share"))
-                }
+                "Share" -> R.drawable.ic_share to { ShareSheet.show(activity, MainActivity.pageUrl) }
                 "Reload" -> R.drawable.ic_reload to { MainActivity.dirty = true; web(null) }
                 else -> R.drawable.ic_tune to { go(MenuActivity::class.java) }
             }

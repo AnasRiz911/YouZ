@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.15.1 (2026-12-17)
+- Share now offers Share link or Download to YouZ (YouTube's Share button, the dock and the menu). Download opens with the video already checked and the quality choices showing, and saves into the app's Downloaded list
+
 ## 1.15.0 (2026-12-17)
 - Offline is now organised into YouZ videos, YouZ audio, Local videos, Local audio and Playlists, with counts
 - Storage bar at the top: YouZ downloads, other files and free space

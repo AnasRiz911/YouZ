@@ -83,6 +83,7 @@ class OfflineActivity : ComponentActivity() {
     private val model = me.anasrizz.youz.ui2.OfflineModel()
     private var expanded by mutableStateOf(false)
     private var downloadUrl by mutableStateOf<String?>(null)
+    private var autoCheck by mutableStateOf(false)
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
@@ -96,6 +97,7 @@ class OfflineActivity : ComponentActivity() {
         super.onCreate(state)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         expanded = intent.getBooleanExtra("expand", false)
+        intent.getStringExtra("downloadUrl")?.let { downloadUrl = it; autoCheck = true }
         if (intent.getBooleanExtra("download", false)) downloadUrl = MainActivity.pageUrl.takeIf { it.contains("youtu") }.orEmpty()
         val host = androidx.compose.ui.platform.ComposeView(this).apply {
             setContent {
@@ -130,7 +132,7 @@ class OfflineActivity : ComponentActivity() {
                             if (now != done) { done = now; refresh() }
                         }
                     }
-                    downloadUrl?.let { me.anasrizz.youz.ui2.DownloadDialog(it) { downloadUrl = null; refresh() } }
+                    downloadUrl?.let { me.anasrizz.youz.ui2.DownloadDialog(it, autoCheck) { downloadUrl = null; autoCheck = false; refresh() } }
                     androidx.activity.compose.BackHandler(expanded || model.open != null || model.selecting) {
                         when { expanded -> expanded = false; model.selecting -> { model.selecting = false; model.selected = emptySet() }; else -> model.open = null }
                     }
@@ -144,6 +146,7 @@ class OfflineActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra("expand", false)) expanded = true
+        intent.getStringExtra("downloadUrl")?.let { downloadUrl = it; autoCheck = true }
     }
 
     private fun delete(list: List<Library.Item>) {
