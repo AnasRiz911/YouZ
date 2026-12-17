@@ -9,7 +9,7 @@ const RULES = {
     'ytm-rich-section-renderer:has(a[href^="/shorts"])', 'ytm-video-with-context-renderer:has(a[href^="/shorts"])'],
   comments: ['ytm-comments-entry-point-header-renderer', 'ytm-comment-section-renderer', 'ytm-item-section-renderer[section-identifier="comments-entry-point"]'],
   related: ['ytm-item-section-renderer[section-identifier="related-items"]'],
-  home: ['ytm-browse ytm-rich-grid-renderer'],
+  home: ['html.yz-home ytm-browse ytm-rich-grid-renderer'],
   endcards: ['.ytp-ce-element', '.ytp-endscreen-content']
 };
 let prefs = {};
@@ -38,6 +38,7 @@ if (location.hostname === "m.youtube.com" && !/(^|&)f6=/.test(pref)) {
 }
 window.addEventListener("focus", load);
 setInterval(() => {
+  document.documentElement.classList.toggle("yz-home", location.pathname === "/");
   for (const el of document.querySelectorAll("ytm-mobile-topbar-renderer a, ytm-mobile-topbar-renderer button"))
     if (el.textContent.trim() === "Open App") el.style.display = "none";
   if (prefs.shorts && location.pathname.startsWith("/shorts")) location.replace("/");

@@ -23,9 +23,10 @@ class Sheet(activity: Activity, title: String, message: String = "", cancelable:
 
     init {
         box.addView(TextView(activity).apply { text = title; textSize = 24f; setTextColor(Ui.ACCENT) })
-        box.addView(ScrollView(activity).apply { addView(body) }, LinearLayout.LayoutParams(-1, -2, 1f))
+        box.addView(body)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setContentView(box)
+        // Scrolls as a whole, so buttons stay reachable under long content.
+        dialog.setContentView(ScrollView(activity).apply { addView(box) })
         dialog.setCancelable(cancelable)
         dialog.window?.run { setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); setGravity(Gravity.BOTTOM) }
     }

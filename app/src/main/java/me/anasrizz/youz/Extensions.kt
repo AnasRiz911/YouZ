@@ -159,7 +159,10 @@ class ExtensionsActivity : ComponentActivity() {
                 editor.button("Save") { item.put("js", js.text.toString()).put("css", css.text.toString()); save(all) }
                     .button("Cancel").show()
             }
-            .button("Delete") { all.remove(index); save(all) }
+            .button("Delete") {
+                Sheet(this, "Delete this extension?", "Its code, including your edits, is removed from YouZ.")
+                    .button("Delete") { all.remove(index); save(all) }.button("Cancel").show()
+            }
             .button("Close").show()
     }
 }

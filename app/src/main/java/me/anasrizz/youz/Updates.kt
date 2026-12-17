@@ -136,7 +136,13 @@ class UpdateWorker(context: Context, params: WorkerParameters) : Worker(context,
 class InstallReceiver : BroadcastReceiver() {
     @Suppress("DEPRECATION")
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) != PackageInstaller.STATUS_PENDING_USER_ACTION) return
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            if (status != PackageInstaller.STATUS_SUCCESS) android.widget.Toast.makeText(context,
+                "Update not installed: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
+                android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }

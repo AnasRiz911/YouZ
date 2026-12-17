@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3 (2026-12-16)
+- Long dialogs scroll, so their buttons stay reachable
+- "Home feed" toggle only affects Home
+- Shuffle and Repeat labels stay correct; empty offline list has a hint
+- Confirm before deleting a developer extension; failed updates show why
+
 ## 1.6.2 (2026-12-16)
 - Fullscreen video rotates to landscape (vertical videos stay upright)
 

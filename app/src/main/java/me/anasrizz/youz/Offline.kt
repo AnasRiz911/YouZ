@@ -64,6 +64,8 @@ class OfflineActivity : ComponentActivity() {
     private lateinit var now: TextView
     private lateinit var seek: SeekBar
     private lateinit var play: Button
+    private lateinit var shuffle: Button
+    private lateinit var repeat: Button
     private val tick = object : Runnable {
         override fun run() { update(); seek.postDelayed(this, 500) }
     }
@@ -109,8 +111,6 @@ class OfflineActivity : ComponentActivity() {
                 addView(weighted(Ui.button(context, "Next") { player?.seekToNext() }, 1f))
             })
         }
-        lateinit var shuffle: Button
-        lateinit var repeat: Button
         shuffle = Ui.button(this, "Shuffle off") {
             player?.run { shuffleModeEnabled = !shuffleModeEnabled; shuffle.text = if (shuffleModeEnabled) "Shuffle on" else "Shuffle off" }
         }
@@ -127,6 +127,12 @@ class OfflineActivity : ComponentActivity() {
             setBackgroundColor(Ui.BG)
             addView(Ui.button(context, "Add MP3 files") { picker.launch(arrayOf("audio/*")) })
             addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+            val empty = TextView(context).apply {
+                text = "No songs yet.\nAdd audio files from your phone. Long-press a song to remove it."
+                setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
+            }
+            addView(empty, LinearLayout.LayoutParams(-1, 0, 1f))
+            list.emptyView = empty
             addView(controls)
         }
         setContentView(Ui.withDock(this, "Offline", content))
@@ -178,6 +184,8 @@ class OfflineActivity : ComponentActivity() {
         val p = player
         now.text = p?.mediaMetadata?.title ?: "Nothing playing"
         play.text = if (p?.isPlaying == true) "Pause" else "Play"
+        shuffle.text = if (p?.shuffleModeEnabled == true) "Shuffle on" else "Shuffle off"
+        repeat.text = if (p == null || p.repeatMode == Player.REPEAT_MODE_OFF) "Repeat off" else "Repeat on"
         if (p != null && p.duration > 0) seek.progress = (p.currentPosition * 1000 / p.duration).toInt()
         else seek.progress = 0
     }
