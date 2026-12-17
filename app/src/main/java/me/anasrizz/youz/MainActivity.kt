@@ -124,6 +124,17 @@ class MainActivity : ComponentActivity() {
                     else -> "Home"
                 })
             }
+            // Links for other apps (mailto:, tel:, intent:, market:) open in that app instead of failing.
+            override fun onLoadRequest(s: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<org.mozilla.geckoview.AllowOrDeny>? {
+                val scheme = request.uri.substringBefore(':').lowercase()
+                if (scheme in setOf("http", "https", "about", "data", "blob", "file", "resource", "moz-extension", "javascript", "view-source")) return null
+                runCatching {
+                    val target = if (scheme == "intent") Intent.parseUri(request.uri, Intent.URI_INTENT_SCHEME).apply { selector = null; component = null }
+                    else Intent(Intent.ACTION_VIEW, android.net.Uri.parse(request.uri))
+                    startActivity(target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                return GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.DENY)
+            }
             // Links that ask for a new window open here.
             override fun onNewSession(s: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
                 s.loadUri(uri)
@@ -138,6 +149,10 @@ class MainActivity : ComponentActivity() {
         }
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onFirstContentfulPaint(s: GeckoSession) { splash.post(reveal) }
+            // Files the page cannot show (downloads) go to an app that can open them.
+            override fun onExternalResponse(s: GeckoSession, response: org.mozilla.geckoview.WebResponse) {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(response.uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
             // Android can kill the page process; without this the screen stays blank.
             override fun onCrash(s: GeckoSession) = restore()
             override fun onKill(s: GeckoSession) = restore()
@@ -155,6 +170,17 @@ class MainActivity : ComponentActivity() {
                     systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     if (on) hide(WindowInsets.Type.systemBars()) else show(WindowInsets.Type.systemBars())
                 }
+            }
+        }
+        // YouTube's Share button uses the web Share API, which Gecko hands to the app; without this it silently does nothing.
+        session.webShareDelegate = object : GeckoSession.WebShareDelegate {
+            override fun onShare(s: GeckoSession, title: String?, text: String?, uri: String?): GeckoResult<Int> {
+                val body = listOfNotNull(text?.takeIf { it.isNotBlank() }, uri?.takeIf { it.isNotBlank() }).joinToString("\n").ifEmpty { pageUrl }
+                val ok = runCatching {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, body), "Share"))
+                }.isSuccess
+                return GeckoResult.fromValue(if (ok) GeckoSession.WebShareDelegate.SUCCESS else GeckoSession.WebShareDelegate.FAILURE)
             }
         }
         session.mediaSessionDelegate = object : MediaSession.Delegate {

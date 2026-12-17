@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.1 (2026-12-17)
+- Fixed: YouTube's Share button did nothing; it now opens Android's share sheet
+- Links for other apps (mailto, tel, intent) now open in those apps; downloads open in a matching app
+
 ## 1.13.0 (2026-12-17)
 - Built-in downloader (yt-dlp): paste a link or use the current page, choose 1080p / 720p / 480p / audio, with progress, a notification and cancel
 - Downloads appear in Offline > Downloaded and play with no internet; long-press to delete
