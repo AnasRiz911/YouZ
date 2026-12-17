@@ -83,6 +83,7 @@ class OfflineActivity : ComponentActivity() {
     private var items by mutableStateOf(listOf<Library.Item>())
     private var needAccess by mutableStateOf(false)
     private var expanded by mutableStateOf(false)
+    private var downloadUrl by mutableStateOf<String?>(null)
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
@@ -96,6 +97,7 @@ class OfflineActivity : ComponentActivity() {
         super.onCreate(state)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         expanded = intent.getBooleanExtra("expand", false)
+        if (intent.getBooleanExtra("download", false)) downloadUrl = MainActivity.pageUrl.takeIf { it.contains("youtu") }.orEmpty()
         val host = androidx.compose.ui.platform.ComposeView(this).apply {
             setContent {
                 me.anasrizz.youz.ui2.YouzTheme {
@@ -105,6 +107,7 @@ class OfflineActivity : ComponentActivity() {
                             me.anasrizz.youz.ui2.OfflineLibrary(
                                 player, tab, { tab = it; refresh() }, items, needAccess,
                                 { access.launch(Library.permissions()) }, { picker.launch(arrayOf("audio/*", "video/*")) },
+                                { downloadUrl = MainActivity.pageUrl.takeIf { it.contains("youtu") }.orEmpty() },
                                 { item -> remove(item) }, androidx.compose.ui.Modifier.weight(1f))
                             if (player.loaded) me.anasrizz.youz.ui2.MiniPlayerBar(player, { expanded = true })
                         }
@@ -114,6 +117,7 @@ class OfflineActivity : ComponentActivity() {
                             me.anasrizz.youz.ui2.FullPlayer(player, { expanded = false })
                         }
                     }
+                    downloadUrl?.let { me.anasrizz.youz.ui2.DownloadDialog(it) { downloadUrl = null; refresh() } }
                     androidx.activity.compose.BackHandler(expanded) { expanded = false }
                 }
             }
@@ -128,7 +132,10 @@ class OfflineActivity : ComponentActivity() {
     }
 
     private fun remove(item: Library.Item) {
-        if (item.uri.authority == "media") {
+        if (item.uri.scheme == "file") {
+            Sheet(this, item.title, "Delete this download from your phone?")
+                .button("Delete") { java.io.File(item.uri.path!!).delete(); refresh() }.button("Cancel").show()
+        } else if (item.uri.authority == "media") {
             Sheet(this, item.title, "Files found on this phone are managed by Android. Delete them in your Files app.").button("OK").show()
         } else {
             Sheet(this, item.title, "Remove from this list? The file stays on your device.")
@@ -145,7 +152,7 @@ class OfflineActivity : ComponentActivity() {
             runCatching { contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) Library.Item(uri, it.getString(0), "", 0, false, false) else null } }.getOrNull()
         }
-        val scanned = Library.scan(this)
+        val scanned = Library.scan(this) + Downloader.files(this)
         needAccess = !Library.allowed(this)
         items = if (tab == 0) scanned.filter { it.downloaded }
         else (scanned.filter { !it.downloaded } + extra).sortedBy { it.title.lowercase() }

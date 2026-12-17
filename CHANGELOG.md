@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0 (2026-12-17)
+- Built-in downloader (yt-dlp): paste a link or use the current page, choose 1080p / 720p / 480p / audio, with progress, a notification and cancel
+- Downloads appear in Offline > Downloaded and play with no internet; long-press to delete
+- GPLv3 LICENSE added; README and LEGAL updated
+
 ## 1.12.0 (2026-12-17)
 - Search Mozilla add-ons inside YouZ
 - One-tap install for Dark Reader, SponsorBlock and uBlacklist

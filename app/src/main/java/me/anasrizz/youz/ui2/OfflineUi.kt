@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
@@ -41,7 +42,7 @@ import me.anasrizz.youz.Library
 @Composable
 fun OfflineLibrary(
     state: PlayerState, tab: Int, onTab: (Int) -> Unit, items: List<Library.Item>, needAccess: Boolean,
-    onAllow: () -> Unit, onAdd: () -> Unit, onLongPress: (Library.Item) -> Unit, modifier: Modifier = Modifier,
+    onAllow: () -> Unit, onAdd: () -> Unit, onDownload: () -> Unit, onLongPress: (Library.Item) -> Unit, modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Text("Offline", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 12.dp))
@@ -52,8 +53,10 @@ fun OfflineLibrary(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             FilterChip(tab == 0, { onTab(0) }, { Text("Downloaded") })
             FilterChip(tab == 1, { onTab(1) }, { Text("On this phone") })
+            FilterChip(false, onDownload, { Text("Download") }, leadingIcon = { Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)) })
             FilterChip(false, onAdd, { Text("Add files") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
         }
+        DownloadList()
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {

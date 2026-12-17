@@ -1,0 +1,139 @@
+package me.anasrizz.youz
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Environment
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Saves videos and audio to this phone with yt-dlp (youtubedl-android, GPLv3) so they can be played offline.
+ * Only download what you have the right to keep; this may breach the terms of the site you download from.
+ */
+object Downloader {
+    data class Info(val title: String, val uploader: String, val seconds: Int)
+    data class Task(val id: Long, val title: String, val progress: Float = 0f, val eta: Long = -1, val state: String = "Starting")
+
+    val tasks = MutableStateFlow<List<Task>>(emptyList())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val running = mutableMapOf<Long, Job>()
+    private var ready = false
+    private var updated = false
+    private var next = 1L
+
+    fun dir(ctx: Context) = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir, "YouZ").apply { mkdirs() }
+
+    /** Finished downloads stored by YouZ. */
+    fun files(ctx: Context): List<Library.Item> = dir(ctx).listFiles().orEmpty()
+        .filter { it.isFile && it.extension.lowercase() in setOf("mp4", "mkv", "webm", "m4a", "mp3", "opus", "ogg", "aac", "wav", "flac") }
+        .map { Library.Item(android.net.Uri.fromFile(it), it.nameWithoutExtension, "", 0, it.extension.lowercase() in setOf("mp4", "mkv", "webm"), true) }
+
+    @Synchronized private fun prepare(ctx: Context) {
+        if (ready) return
+        YoutubeDL.getInstance().init(ctx.applicationContext)
+        FFmpeg.getInstance().init(ctx.applicationContext)
+        ready = true
+    }
+
+    /** Looks the link up without downloading it. */
+    suspend fun info(ctx: Context, url: String): Info = withContext(Dispatchers.IO) {
+        prepare(ctx)
+        refresh(ctx)
+        val i = YoutubeDL.getInstance().getInfo(url)
+        Info(i.title ?: url, i.uploader ?: "", i.duration)
+    }
+
+    /** yt-dlp breaks when sites change, so it is updated once per launch. */
+    @Synchronized private fun refresh(ctx: Context) {
+        if (updated) return
+        updated = true
+        runCatching { YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel.STABLE) }
+    }
+
+    /** [height] 0 means audio only. */
+    fun start(ctx: Context, url: String, title: String, height: Int) {
+        val app = ctx.applicationContext
+        val id = next++
+        tasks.update { it + Task(id, title) }
+        ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        running[id] = scope.launch {
+            try {
+                prepare(app)
+                val req = YoutubeDLRequest(url)
+                req.addOption("-o", dir(app).absolutePath + "/%(title).120B.%(ext)s")
+                req.addOption("--no-mtime"); req.addOption("--no-playlist"); req.addOption("--embed-metadata")
+                if (height == 0) {
+                    req.addOption("-f", "bestaudio[ext=m4a]/bestaudio"); req.addOption("-x"); req.addOption("--audio-format", "m4a")
+                } else {
+                    req.addOption("-f", "bv*[height<=$height]+ba/b[height<=$height]/b"); req.addOption("--merge-output-format", "mp4")
+                }
+                YoutubeDL.getInstance().execute(req, "yz$id") { progress, eta, _ ->
+                    tasks.update { l -> l.map { if (it.id == id) it.copy(progress = progress.coerceAtLeast(0f) / 100f, eta = eta, state = "Downloading") else it } }
+                }
+                tasks.update { l -> l.map { if (it.id == id) it.copy(progress = 1f, state = "Done") else it } }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                tasks.update { l -> l.map { if (it.id == id) it.copy(state = "Failed: " + (t.message ?: t.javaClass.simpleName).lines().last { s -> s.isNotBlank() }.take(120)) else it } }
+            } finally { running.remove(id) }
+        }
+    }
+
+    fun cancel(id: Long) {
+        runCatching { YoutubeDL.getInstance().destroyProcessById("yz$id") }
+        running.remove(id)?.cancel()
+        tasks.update { l -> l.filter { it.id != id } }
+    }
+
+    fun clearFinished() = tasks.update { l -> l.filter { it.state == "Starting" || it.state == "Downloading" } }
+    fun active() = tasks.value.any { it.state == "Starting" || it.state == "Downloading" }
+}
+
+class DownloadService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var watcher: Job? = null
+
+    private fun notification(text: String, progress: Int): Notification {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("downloads", "Downloads", NotificationManager.IMPORTANCE_LOW))
+        return NotificationCompat.Builder(this, "downloads").setSmallIcon(R.drawable.ic_note).setContentTitle("YouZ downloads")
+            .setContentText(text).setOngoing(true).setOnlyAlertOnce(true).setProgress(100, progress, progress == 0).build()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val first = notification("Starting…", 0)
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(7, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            else startForeground(7, first)
+        }
+        if (watcher == null) watcher = scope.launch {
+            Downloader.tasks.collect { list ->
+                val live = list.filter { it.state == "Starting" || it.state == "Downloading" }
+                if (live.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return@collect }
+                val avg = (live.map { it.progress }.average() * 100).toInt()
+                getSystemService(NotificationManager::class.java).notify(7, notification("${live.size} downloading · $avg%", avg))
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() { scope.coroutineContext[Job]?.cancel(); super.onDestroy() }
+    override fun onBind(intent: Intent?): IBinder? = null
+}

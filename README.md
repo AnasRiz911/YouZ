@@ -24,7 +24,8 @@
 - Expressive full-screen player and a pop-up mini player on every screen, with a playback notification
 - Update prompt when a new release is published
 
-YouZ itself does not download media from YouTube. The extension manager has an optional install button for [YouTube Downloader by avi12](https://github.com/avi12/youtube-downloader) (Apache-2.0, not bundled). On a test phone, Firefox for Android's engine (GeckoView) refused it with install error -11, so it may not install on your phone. [Arroxy](https://github.com/Arroxy/Arroxy) is a desktop app (Windows, macOS, Linux), so it cannot be added to YouZ.
+## Downloads
+Inspired by [Arroxy](https://github.com/Arroxy/Arroxy) (a desktop app), YouZ has a built-in downloader powered by [yt-dlp](https://github.com/yt-dlp/yt-dlp) through [youtubedl-android](https://github.com/yausername/youtubedl-android) (GPLv3). Open **Offline > Download** (or Menu > Download a video or audio), paste a link or use the page you are watching, pick 1080p, 720p, 480p or audio only, and the file appears in the **Downloaded** tab, ready to play with no internet. yt-dlp updates itself once per launch because sites change often. Only download what you have the right to keep, since this may break the terms of the site. An optional install button for the avi12 YouTube Downloader add-on also exists, but Android's engine may refuse it.
 
 ## Credits
 The player and mini player layouts are adapted from [The Music App](https://github.com/Ivorisnoob/TheMusicApp) by Ivorisnoob, licensed CC BY-NC 4.0 (changes made: rewritten for YouZ's offline player). YouZ must stay non-commercial.

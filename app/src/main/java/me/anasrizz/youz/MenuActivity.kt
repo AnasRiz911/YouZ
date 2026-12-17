@@ -32,6 +32,7 @@ class MenuActivity : ComponentActivity() {
         button("Manage extensions") { startActivity(Intent(this, ExtensionsActivity::class.java)) }
 
         title("Offline")
+        button("Download a video or audio") { startActivity(Intent(this, OfflineActivity::class.java).putExtra("download", true)) }
         button("Offline MP3 player") { startActivity(Intent(this, OfflineActivity::class.java)) }
 
         title("Hide from YouTube")

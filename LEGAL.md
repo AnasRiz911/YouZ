@@ -23,3 +23,7 @@ The software is provided "as is", without warranty of any kind.
 
 ## Contact
 Anas Rizwan, anasrizz@proton.me
+
+
+## Licence of YouZ
+YouZ is released under the GNU GPL v3 (see LICENSE), as it includes GPLv3 components (uBlock Origin, youtubedl-android). The player layouts adapted from The Music App stay under their own CC BY-NC 4.0 terms; if you redistribute YouZ, keep it non-commercial.
