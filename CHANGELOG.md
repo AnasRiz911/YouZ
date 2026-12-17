@@ -3,6 +3,7 @@
 ## 1.14.0 (2026-12-17)
 - Offline section redesigned: New download button, clear quality choices, a card per download with progress bar, size, speed, time left and status (merging, converting, saved, failed with reason)
 - Finished downloads appear in Downloaded straight away, with video thumbnails, length, size and a delete button
+- YouTube now fills the whole screen; the pill dock and mini player float over it with a shadow instead of taking their own strip, and the page keeps room at the bottom
 - New video player (Material 3 Expressive): tap to show controls, double-tap to skip 10 s, play/pause, previous/next, seek bar, speed, fullscreen
 
 ## 1.13.1 (2026-12-17)

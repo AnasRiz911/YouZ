@@ -82,15 +82,20 @@ class MainActivity : ComponentActivity() {
             progressTintList = ColorStateList.valueOf(Ui.ACCENT)
             visibility = View.GONE
         }
-        val root = LinearLayout(this).apply {
+        // The page fills the screen; the mini player and the pill dock float over it.
+        val floating = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
-            setBackgroundColor(Ui.BG)
-            addView(bar, LinearLayout.LayoutParams(-1, 10))
-            addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(MiniPlayer.create(this@MainActivity))
             addView(dock)
         }
+        val root = FrameLayout(this).apply {
+            fitsSystemWindows = true
+            setBackgroundColor(Ui.BG)
+            addView(view, FrameLayout.LayoutParams(-1, -1))
+            addView(bar, FrameLayout.LayoutParams(-1, 10, Gravity.TOP))
+            addView(floating, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        }
+        // The dock hides while a video is fullscreen (see onFullScreen).
         // Short splash that fades as soon as the page paints.
         val mark = ImageView(this).apply { setImageResource(R.drawable.logo); scaleX = .6f; scaleY = .6f }
         val splash = FrameLayout(this).apply {
@@ -163,7 +168,7 @@ class MainActivity : ComponentActivity() {
             override fun onFullScreen(s: GeckoSession, on: Boolean) {
                 fullScreen = on
                 orient()
-                dock.visibility = if (on) View.GONE else View.VISIBLE
+                floating.visibility = if (on) View.GONE else View.VISIBLE
                 root.fitsSystemWindows = !on
                 if (on) root.setPadding(0, 0, 0, 0) else root.requestApplyInsets()
                 if (Build.VERSION.SDK_INT >= 30) window.insetsController?.run {

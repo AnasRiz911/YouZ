@@ -122,6 +122,7 @@ object Ui {
     private fun fill(activity: Activity, bar: LinearLayout, current: String) = bar.run {
         removeAllViews()
         background = round(CARD, 96f)
+        elevation = 24f
         setPadding(8, 20, 8, 16)
         if (layoutParams == null) layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(24, 8, 24, 16) }
         fun go(target: Class<*>, url: String? = null) {

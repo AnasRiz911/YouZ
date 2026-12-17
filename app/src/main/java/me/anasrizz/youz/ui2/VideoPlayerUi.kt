@@ -136,15 +136,15 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
                     }) { Text(if (speed == 1f) "1×" else "${speed}×") }
                 }
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalIconButton({ player.seekToPreviousMediaItem(); poke() }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
+                    FilledTonalIconButton({ player.seekToPreviousMediaItem(); poke() }, modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
                         enabled = player.hasPreviousMediaItem()) { Icon(Icons.Rounded.SkipPrevious, "Previous video", Modifier.size(30.dp)) }
-                    FilledTonalIconButton({ skip(-10_000) }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Replay10, "Back 10 seconds", Modifier.size(30.dp)) }
-                    FilledIconButton({ if (player.isPlaying) player.pause() else player.play(); poke() }, Modifier.size(80.dp), shapes = IconButtonDefaults.shapes(),
+                    FilledTonalIconButton({ skip(-10_000) }, modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Replay10, "Back 10 seconds", Modifier.size(30.dp)) }
+                    FilledIconButton({ if (player.isPlaying) player.pause() else player.play(); poke() }, modifier = Modifier.size(80.dp), shapes = IconButtonDefaults.shapes(),
                         colors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)) {
                         Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(44.dp))
                     }
-                    FilledTonalIconButton({ skip(10_000) }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Forward10, "Forward 10 seconds", Modifier.size(30.dp)) }
-                    FilledTonalIconButton({ player.seekToNextMediaItem(); poke() }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
+                    FilledTonalIconButton({ skip(10_000) }, modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Forward10, "Forward 10 seconds", Modifier.size(30.dp)) }
+                    FilledTonalIconButton({ player.seekToNextMediaItem(); poke() }, modifier = Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
                         enabled = player.hasNextMediaItem()) { Icon(Icons.Rounded.SkipNext, "Next video", Modifier.size(30.dp)) }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
