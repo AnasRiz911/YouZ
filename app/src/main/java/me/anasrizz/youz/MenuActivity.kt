@@ -49,6 +49,7 @@ class MenuActivity : ComponentActivity() {
         }
 
         title("App")
+        button("Share YouZ") { shareApp() }
         button("Check for update") { Updates.check(this, true) }
         button("Developer and legal") {
             Sheet(this, "YouZ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
@@ -59,6 +60,33 @@ class MenuActivity : ComponentActivity() {
         }
         Ui.group(box)
         setContentView(Ui.withDock(this, "YouZ", ScrollView(this).apply { addView(box) }))
+    }
+
+    /** Sends a copy of the installed APK through Android's share sheet. */
+    private fun shareApp() {
+        val wait = Sheet(this, "Preparing YouZ").also { it.progress(); it.show() }
+        Thread {
+            val result = runCatching {
+                val folder = java.io.File(cacheDir, "share")
+                folder.deleteRecursively()
+                folder.mkdirs()
+                val copy = java.io.File(folder, "YouZ-v${BuildConfig.VERSION_NAME}.apk")
+                java.io.File(applicationInfo.sourceDir).copyTo(copy)
+                androidx.core.content.FileProvider.getUriForFile(this, "$packageName.share", copy)
+            }
+            runOnUiThread {
+                wait.dismiss()
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess { uri ->
+                    val send = Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .putExtra(Intent.EXTRA_TEXT, "YouZ ${BuildConfig.VERSION_NAME}. Latest version: https://github.com/AnasRiz911/YouZ/releases/latest")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    send.clipData = android.content.ClipData.newRawUri("YouZ", uri)
+                    startActivity(Intent.createChooser(send, "Send YouZ to…"))
+                }.onFailure { Sheet(this, "Could not share", it.message ?: "Unknown error").button("OK").show() }
+            }
+        }.start()
     }
 
     override fun onResume() { super.onResume(); Updates.check(this) }

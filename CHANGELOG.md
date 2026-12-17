@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.3 (2026-12-17)
+- Share YouZ: send the APK to a contact or app from the YouZ menu
+
 ## 1.7.2 (2026-12-17)
 - Cancelling the install keeps the download, so Update now reopens the installer
 
