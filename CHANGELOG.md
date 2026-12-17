@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1 (2026-12-17)
+- Fixed: the Offline screen crashed when opened (list adapter); the screen is now fully Compose
+- Docs: README and LEGAL updated for the new player, credits and licences; honest note that the avi12 extension may be refused by Android's engine
+
 ## 1.11.0 (2026-12-17)
 - Player rebuilt with Jetpack Compose and Material 3 Expressive: full-screen player with drifting colour background, artwork that changes shape with playback, expressive buttons, and a pill mini player with a progress ring
 - Offline screen redesigned (Downloaded / On this phone) with the playing song highlighted

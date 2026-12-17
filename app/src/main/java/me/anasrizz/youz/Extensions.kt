@@ -112,7 +112,7 @@ class ExtensionsActivity : ComponentActivity() {
     private fun fromRelease() {
         Sheet(this, "YouTube Downloader by avi12",
             "Downloading videos may break YouTube's Terms of Service. Only save what you have the right to keep. " +
-                "This is a third-party extension, and it may not work fully on Android.")
+                "This is a third-party extension, and Android's Firefox engine may refuse it (install error -11).")
             .button("Install") {
                 Thread {
                     runCatching {

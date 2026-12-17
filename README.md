@@ -24,7 +24,7 @@
 - Expressive full-screen player and a pop-up mini player on every screen, with a playback notification
 - Update prompt when a new release is published
 
-YouZ itself does not download media from YouTube. The extension manager can install third-party extensions, including [YouTube Downloader by avi12](https://github.com/avi12/youtube-downloader) (Apache-2.0, installed from its releases, not bundled). Its availability and behaviour on Android are up to that project.
+YouZ itself does not download media from YouTube. The extension manager has an optional install button for [YouTube Downloader by avi12](https://github.com/avi12/youtube-downloader) (Apache-2.0, not bundled). On a test phone, Firefox for Android's engine (GeckoView) refused it with install error -11, so it may not install on your phone. [Arroxy](https://github.com/Arroxy/Arroxy) is a desktop app (Windows, macOS, Linux), so it cannot be added to YouZ.
 
 ## Credits
 The player and mini player layouts are adapted from [The Music App](https://github.com/Ivorisnoob/TheMusicApp) by Ivorisnoob, licensed CC BY-NC 4.0 (changes made: rewritten for YouZ's offline player). YouZ must stay non-commercial.
