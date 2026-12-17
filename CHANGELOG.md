@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.0 (2026-12-17)
+- Player rebuilt with Jetpack Compose and Material 3 Expressive: full-screen player with drifting colour background, artwork that changes shape with playback, expressive buttons, and a pill mini player with a progress ring
+- Offline screen redesigned (Downloaded / On this phone) with the playing song highlighted
+- Player layouts adapted from The Music App (CC BY-NC 4.0), credited in README and LEGAL
+
 ## 1.10.0 (2026-12-17)
 - New expressive player: large artwork tile that changes shape, round and tonal controls, time labels
 - Pop-up mini player above the dock on every screen: song, play/pause, next, progress; tap to open the player

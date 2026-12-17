@@ -26,6 +26,9 @@
 
 YouZ itself does not download media from YouTube. The extension manager can install third-party extensions, including [YouTube Downloader by avi12](https://github.com/avi12/youtube-downloader) (Apache-2.0, installed from its releases, not bundled). Its availability and behaviour on Android are up to that project.
 
+## Credits
+The player and mini player layouts are adapted from [The Music App](https://github.com/Ivorisnoob/TheMusicApp) by Ivorisnoob, licensed CC BY-NC 4.0 (changes made: rewritten for YouZ's offline player). YouZ must stay non-commercial.
+
 ## Install
 1. Download the APK from the [latest release](https://github.com/AnasRiz911/YouZ/releases/latest).
 2. Open it and allow installation from your browser when Android asks.

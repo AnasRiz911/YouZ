@@ -19,7 +19,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".MenuActivity"/>
-        <activity android:name=".OfflineActivity"/>
+        <activity android:name=".OfflineActivity" android:launchMode="singleTop"/>
         <activity android:name=".ExtensionsActivity"/>
         <activity android:name=".PageActivity"/>
         <activity android:name=".CustomizeActivity"/>
