@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        Updates.postponed = false
         val rt = runtime(this)
         session = GeckoSession(GeckoSessionSettings.Builder().suspendMediaWhenInactive(false).build())
 

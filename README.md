@@ -37,7 +37,9 @@ Needs Android 8 or newer on a 64-bit (arm64) device.
 Versions are `major.minor.patch`, set in [`version.properties`](version.properties). The Android version code is `major × 10000 + minor × 100 + patch`.
 
 1. Raise the version and add an entry to the [changelog](CHANGELOG.md).
-2. Push to `main`. GitHub Actions builds, signs and publishes the release.
+2. Push to `main`. GitHub Actions builds, signs and publishes the release, with a patch from the previous version.
+
+The GeckoView and uBlock Origin versions are pinned to keep patches small. Upgrade them on purpose.
 
 ## Project layout
 | Path | Contents |

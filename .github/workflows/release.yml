@@ -14,7 +14,7 @@ jobs:
         with: { gradle-version: '8.11.1' }
       - name: Fetch uBlock Origin
         run: |
-          curl -fsSL -o ubo.xpi https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi
+          curl -fsSL -o ubo.xpi https://github.com/gorhill/uBlock/releases/download/1.77.4/uBlock0_1.77.4.firefox.signed.xpi
           unzip -q ubo.xpi -d app/src/main/assets/ublock
       - name: Build signed APK
         env: { KEY_PASS: '${{ secrets.KEY_PASS }}', KEYSTORE: '${{ secrets.KEYSTORE_B64 }}' }
@@ -29,5 +29,16 @@ jobs:
         run: |
           . ./version.properties
           TAG=v$major.$minor.$patch
-          cp app/build/outputs/apk/release/app-release.apk YouZ-$TAG.apk
-          gh release create $TAG YouZ-$TAG.apk --title "YouZ $TAG" --generate-notes
+          APK=YouZ-$TAG.apk
+          cp app/build/outputs/apk/release/app-release.apk $APK
+          CODE=$((major * 10000 + minor * 100 + patch))
+          awk -v v="$major.$minor.$patch" '$1=="##"{p=($2==v); next} p' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "::error::CHANGELOG.md has no entry for $major.$minor.$patch"; exit 1; }
+          # Patch from the previous release, so most phones only download what changed.
+          PREV=$(gh release view --json tagName -q .tagName)
+          gh release download "$PREV" -p '*.apk' -O previous.apk
+          IFS=. read -r a b c <<< "${PREV#v}"
+          FROM=from-$((a * 10000 + b * 100 + c)).yzp
+          python3 .github/tools/patch.py previous.apk $APK $FROM
+          gh release create $TAG $APK --title "YouZ $major.$minor.$patch (build $CODE)" --notes-file notes.md
+          gh release upload $TAG $FROM

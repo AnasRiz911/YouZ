@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 (2026-12-17)
+- Smaller updates: only the changed parts are downloaded when possible
+- About half the full download size
+- "Later" button on updates; you are reminded each time the app starts
+- Update sheet shows the version, build number, size and changes
+
 ## 1.6.3 (2026-12-16)
 - Long dialogs scroll, so their buttons stay reachable
 - "Home feed" toggle only affects Home

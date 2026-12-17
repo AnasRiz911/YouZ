@@ -7,19 +7,35 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import androidx.work.*
+import java.io.File
 import java.net.URL
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 object Updates {
     private const val API = "https://api.github.com/repos/AnasRiz911/YouZ/releases/latest"
-    /** Returns the download link if the latest release is newer, null if current. Throws if offline. */
-    fun newer(): String? {
+    class Release(val name: String, val code: Int, val notes: String, val apk: String, val apkSize: Long,
+        val patch: String?, val patchSize: Long) {
+        val download get() = if (patch != null) patchSize else apkSize
+    }
+
+    /** Set by "Later"; cleared each time the app starts. */
+    var postponed = false
+
+    /** Returns the latest release if it is newer, null if current. Throws if offline. */
+    fun newer(): Release? {
         val json = JSONObject(URL(API).openConnection().apply { connectTimeout = 10000; readTimeout = 10000 }
             .getInputStream().bufferedReader().readText())
-        val (a, b, c) = json.getString("tag_name").removePrefix("v").split(".").map { it.toInt() }
-        if (a * 10000 + b * 100 + c <= BuildConfig.VERSION_CODE) return null
-        return json.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
+        val version = json.getString("tag_name").removePrefix("v")
+        val (a, b, c) = version.split(".").map { it.toInt() }
+        val code = a * 10000 + b * 100 + c
+        if (code <= BuildConfig.VERSION_CODE) return null
+        val assets = json.getJSONArray("assets").let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
+        val apk = assets.first { it.getString("name").endsWith(".apk") }
+        // A patch only fits the exact version it was made from.
+        val patch = assets.firstOrNull { it.getString("name") == "from-${BuildConfig.VERSION_CODE}.yzp" }
+        return Release(version, code, json.optString("body"), apk.getString("browser_download_url"), apk.getLong("size"),
+            patch?.getString("browser_download_url"), patch?.getLong("size") ?: 0)
     }
 
     private var sheet: Sheet? = null
@@ -30,6 +46,7 @@ object Updates {
         if (sheet?.showing == true && sheet?.owner == activity) return
         // GitHub limits anonymous requests, so automatic checks run at most every 30 minutes.
         val now = android.os.SystemClock.elapsedRealtime()
+        if (!manual && postponed) return
         if (!manual && !pending && checked != 0L && now - checked < 1_800_000) return
         checked = now
         val waiting = if (manual) Sheet(activity, "Checking for update").also { it.progress(); it.show() } else null
@@ -40,9 +57,9 @@ object Updates {
                 waiting?.dismiss()
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 if (sheet?.showing == true && sheet?.owner == activity) return@runOnUiThread
-                val url = result.getOrNull()
-                pending = url != null
-                if (url != null) offer(activity, url)
+                val release = result.getOrNull()
+                pending = release != null
+                if (release != null) offer(activity, release)
                 else if (manual) sheet = Sheet(activity, if (result.isSuccess) "You're up to date" else "Could not check",
                     if (result.isSuccess) "YouZ ${BuildConfig.VERSION_NAME} is the latest version." else "Check your connection and try again.")
                     .button("OK").show()
@@ -50,8 +67,10 @@ object Updates {
         }.start()
     }
 
-    private fun offer(activity: Activity, url: String) {
-        val offer = Sheet(activity, "Update required", "A new version of YouZ is ready.", false)
+    private fun offer(activity: Activity, release: Release) {
+        val size = "%.1f MB".format(release.download / 1048576.0)
+        val notes = "Build ${release.code} · $size download\n\n" + release.notes.replace("\r", "").trim()
+        val offer = Sheet(activity, "YouZ ${release.name}", notes, false)
         var busy = false
         var bar: android.widget.ProgressBar? = null
         offer.button("Update now", false) {
@@ -62,7 +81,7 @@ object Updates {
             Thread {
                 var shown = -1
                 val result = runCatching {
-                    install(activity.applicationContext, url) { done, total ->
+                    install(activity.applicationContext, release) { done, total ->
                         val percent = if (total > 0) (done * 100 / total).toInt() else -1
                         if (percent != shown) {
                             shown = percent
@@ -82,35 +101,51 @@ object Updates {
                 }
             }.start()
         }
+        offer.button("Later") { postponed = true }
         sheet = offer.show()
     }
 
-    /** Downloads the APK inside the app and hands it to Android's installer. */
-    private fun install(context: Context, url: String, progress: (Long, Long) -> Unit) {
+    /** Downloads a patch when one fits, otherwise the whole APK, then hands the APK to Android. */
+    private fun install(context: Context, release: Release, progress: (Long, Long) -> Unit) {
+        val apk = File(context.cacheDir, "update.apk")
+        val part = File(context.cacheDir, "update.part")
+        val patched = release.patch != null && runCatching {
+            download(release.patch, part, progress)
+            part.inputStream().use { Patch.apply(File(context.applicationInfo.sourceDir), it, apk) }
+        }.isSuccess
+        if (!patched) download(release.apk, apk, progress)
+        part.delete()
         val installer = context.packageManager.packageInstaller
         val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
         installer.openSession(id).use { session ->
-            session.openWrite("youz", 0, -1).use { out ->
-                val connection = URL(url).openConnection().apply { connectTimeout = 15000; readTimeout = 30000 }
-                val total = connection.contentLengthLong
-                var done = 0L
-                connection.getInputStream().use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        out.write(buffer, 0, count)
-                        done += count
-                        progress(done, total)
-                    }
-                }
-                require(total < 0 || done == total) { "Download was cut off" }
+            session.openWrite("youz", 0, apk.length()).use { out ->
+                apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
+            apk.delete()
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             session.commit(PendingIntent.getBroadcast(context, id, Intent(context, InstallReceiver::class.java), flags).intentSender)
         }
+    }
+
+    private fun download(url: String, file: File, progress: (Long, Long) -> Unit) {
+        val connection = URL(url).openConnection().apply { connectTimeout = 15000; readTimeout = 30000 }
+        val total = connection.contentLengthLong
+        var done = 0L
+        connection.getInputStream().use { input ->
+            file.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    out.write(buffer, 0, count)
+                    done += count
+                    progress(done, total)
+                }
+            }
+        }
+        require(total < 0 || done == total) { "Download was cut off" }
     }
 
     fun schedule(context: Context) {

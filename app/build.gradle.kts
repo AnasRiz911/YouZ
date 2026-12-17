@@ -29,11 +29,11 @@ android {
     lint { checkReleaseBuilds = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    packaging { jniLibs.useLegacyPackaging = false }
+    packaging { jniLibs.useLegacyPackaging = true }
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview-${findProperty("abi") ?: "arm64-v8a"}:140.+")
+    implementation("org.mozilla.geckoview:geckoview-${findProperty("abi") ?: "arm64-v8a"}:140.0.20250707120347")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
