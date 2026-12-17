@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0 (2026-12-17)
+- New expressive player: large artwork tile that changes shape, round and tonal controls, time labels
+- Pop-up mini player above the dock on every screen: song, play/pause, next, progress; tap to open the player
+- Offline library: Downloaded tab (audio and video in Downloads) and On this phone tab; works with no internet. Videos play as audio
+- Asks for media access once to list your files
+
 ## 1.9.0 (2026-12-17)
 - Extensions: one-tap install of YouTube Downloader by avi12 (Apache-2.0) from its latest release. It is not bundled, and may not work fully on Android
 - Legal notes updated

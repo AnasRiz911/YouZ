@@ -170,11 +170,12 @@ object Ui {
         }
     }
 
-    fun withDock(activity: Activity, current: String, content: android.view.View) = LinearLayout(activity).apply {
+    fun withDock(activity: Activity, current: String, content: android.view.View, mini: Boolean = true) = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         fitsSystemWindows = true
         setBackgroundColor(BG)
         addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (mini && activity is androidx.activity.ComponentActivity) addView(MiniPlayer.create(activity))
         addView(dock(activity, current))
     }
 }

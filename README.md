@@ -20,7 +20,8 @@
 - Editable dock, colour themes, start page and text size
 - Sleep timer for offline audio
 - Background playback
-- Offline player for audio files already on your device, with a playback notification
+- Offline library: a Downloaded section lists audio and video saved in your Downloads folder and plays them with no internet; plus music already on your phone
+- Expressive full-screen player and a pop-up mini player on every screen, with a playback notification
 - Update prompt when a new release is published
 
 YouZ itself does not download media from YouTube. The extension manager can install third-party extensions, including [YouTube Downloader by avi12](https://github.com/avi12/youtube-downloader) (Apache-2.0, installed from its releases, not bundled). Its availability and behaviour on Android are up to that project.

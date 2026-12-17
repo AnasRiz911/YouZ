@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Ui.BG)
             addView(bar, LinearLayout.LayoutParams(-1, 10))
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(MiniPlayer.create(this@MainActivity))
             addView(dock)
         }
         // Short splash that fades as soon as the page paints.
