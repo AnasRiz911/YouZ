@@ -181,19 +181,19 @@ fun FullPlayer(state: PlayerState, onClose: () -> Unit, modifier: Modifier = Mod
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-                FilledTonalIconButton({ state.controller?.run { shuffleModeEnabled = !shuffleModeEnabled } }, Modifier.size(52.dp), shapes = IconButtonDefaults.shapes(),
+                FilledTonalIconButton({ state.controller?.run { shuffleModeEnabled = !shuffleModeEnabled } }, modifier = Modifier.size(52.dp), shapes = IconButtonDefaults.shapes(),
                     colors = if (state.shuffle) IconButtonDefaults.filledIconButtonColors(scheme.primary, scheme.onPrimary) else IconButtonDefaults.filledTonalIconButtonColors()) {
                     Icon(Icons.Rounded.Shuffle, "Shuffle")
                 }
-                FilledTonalIconButton({ state.controller?.seekToPrevious() }, Modifier.size(64.dp), shapes = IconButtonDefaults.shapes()) {
+                FilledTonalIconButton({ state.controller?.seekToPrevious() }, modifier = Modifier.size(64.dp), shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(32.dp))
                 }
                 if (state.buffering) Box(Modifier.size(88.dp), Alignment.Center) { LoadingIndicator(Modifier.size(48.dp)) }
-                else FilledIconButton({ state.controller?.run { if (isPlaying) pause() else play() } }, Modifier.size(88.dp), shapes = IconButtonDefaults.shapes(),
+                else FilledIconButton({ state.controller?.run { if (isPlaying) pause() else play() } }, modifier = Modifier.size(88.dp), shapes = IconButtonDefaults.shapes(),
                     colors = IconButtonDefaults.filledIconButtonColors(scheme.primary, scheme.onPrimary)) {
                     Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.playing) "Pause" else "Play", Modifier.size(44.dp))
                 }
-                FilledTonalIconButton({ state.controller?.seekToNext() }, Modifier.size(64.dp), shapes = IconButtonDefaults.shapes()) {
+                FilledTonalIconButton({ state.controller?.seekToNext() }, modifier = Modifier.size(64.dp), shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(32.dp))
                 }
                 FilledTonalIconButton({ state.controller?.run { repeatMode = if (repeatMode == Player.REPEAT_MODE_OFF) Player.REPEAT_MODE_ALL else if (repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF } },
