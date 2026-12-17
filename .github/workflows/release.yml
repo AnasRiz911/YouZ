@@ -38,7 +38,8 @@ jobs:
           PREV=$(gh release view --json tagName -q .tagName)
           gh release download "$PREV" -p '*.apk' -O previous.apk
           IFS=. read -r a b c <<< "${PREV#v}"
-          FROM=from-$((a * 10000 + b * 100 + c)).yzp
+          # "z-" keeps the APK first: versions before 1.7.0 download the first asset.
+          FROM=z-from-$((a * 10000 + b * 100 + c)).yzp
           python3 .github/tools/patch.py previous.apk $APK $FROM
           gh release create $TAG $APK --title "YouZ $major.$minor.$patch (build $CODE)" --notes-file notes.md
           gh release upload $TAG $FROM

@@ -33,7 +33,7 @@ object Updates {
         val assets = json.getJSONArray("assets").let { list -> (0 until list.length()).map { list.getJSONObject(it) } }
         val apk = assets.first { it.getString("name").endsWith(".apk") }
         // A patch only fits the exact version it was made from.
-        val patch = assets.firstOrNull { it.getString("name") == "from-${BuildConfig.VERSION_CODE}.yzp" }
+        val patch = assets.firstOrNull { it.getString("name") == "z-from-${BuildConfig.VERSION_CODE}.yzp" }
         return Release(version, code, json.optString("body"), apk.getString("browser_download_url"), apk.getLong("size"),
             patch?.getString("browser_download_url"), patch?.getLong("size") ?: 0)
     }

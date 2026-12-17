@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.1 (2026-12-17)
+- Fixed "not an APK" error when updating to 1.7.0
+
 ## 1.7.0 (2026-12-17)
 - Smaller updates: only the changed parts are downloaded when possible
 - About half the full download size
