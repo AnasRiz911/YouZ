@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0 (2026-12-17)
+- Offline is now organised into YouZ videos, YouZ audio, Local videos, Local audio and Playlists, with counts
+- Storage bar at the top: YouZ downloads, other files and free space
+- Playlists: create, rename, delete (with a confirmation), add or remove items, play all; download a whole YouTube playlist and it becomes a playlist
+- Edit mode in every list: select several items, delete with a prompt, add to a playlist, rename YouZ downloads
+- Android asks you to confirm before deleting files that were not downloaded by YouZ
+
 ## 1.14.1 (2026-12-17)
 - Download audio as MP3 (best quality) as well as M4A
 

@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 object Downloader {
     data class Info(val title: String, val uploader: String, val seconds: Int)
     data class Task(val id: Long, val title: String, val kind: String = "", val progress: Float = 0f, val eta: Long = -1, val state: String = "Starting",
-        val size: String = "", val speed: String = "", val error: String = "") {
+        val size: String = "", val speed: String = "", val error: String = "", val item: Int = 0, val total: Int = 0) {
         val live get() = state == "Starting" || state == "Downloading" || state == "Merging" || state == "Converting"
     }
 
@@ -45,9 +45,9 @@ object Downloader {
     fun dir(ctx: Context) = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir, "YouZ").apply { mkdirs() }
 
     /** Finished downloads stored by YouZ. */
-    fun files(ctx: Context): List<Library.Item> = dir(ctx).listFiles().orEmpty()
+    fun files(ctx: Context): List<Library.Item> = dir(ctx).walkTopDown()
         .filter { it.isFile && it.extension.lowercase() in setOf("mp4", "mkv", "webm", "m4a", "mp3", "opus", "ogg", "aac", "wav", "flac") }
-        .map { Library.Item(android.net.Uri.fromFile(it), it.nameWithoutExtension, "", 0, it.extension.lowercase() in setOf("mp4", "mkv", "webm"), true) }
+        .map { Library.Item(android.net.Uri.fromFile(it), it.nameWithoutExtension, "", 0, it.extension.lowercase() in setOf("mp4", "mkv", "webm"), true) }.toList()
 
     @Synchronized private fun prepare(ctx: Context) {
         if (ready) return
@@ -72,17 +72,18 @@ object Downloader {
     }
 
     /** [height]: 0 = audio as M4A, -1 = audio as MP3, otherwise the video height limit. */
-    fun start(ctx: Context, url: String, title: String, height: Int) {
+    fun start(ctx: Context, url: String, title: String, height: Int, playlist: Boolean = false) {
         val app = ctx.applicationContext
         val id = next++
-        tasks.update { it + Task(id, title, when { height == 0 -> "Audio (M4A)"; height < 0 -> "Audio (MP3)"; else -> "Video up to ${height}p" }) }
+        tasks.update { it + Task(id, if (playlist) "Playlist: $title" else title, when { height == 0 -> "Audio (M4A)"; height < 0 -> "Audio (MP3)"; else -> "Video up to ${height}p" }) }
         ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
         running[id] = scope.launch {
             try {
                 prepare(app)
                 val req = YoutubeDLRequest(url)
-                req.addOption("-o", dir(app).absolutePath + "/%(title).120B.%(ext)s")
-                req.addOption("--no-mtime"); req.addOption("--no-playlist"); req.addOption("--embed-metadata")
+                val started = System.currentTimeMillis()
+                req.addOption("-o", dir(app).absolutePath + if (playlist) "/%(playlist_title|Playlist)s/%(playlist_index)02d - %(title).120B.%(ext)s" else "/%(title).120B.%(ext)s")
+                req.addOption("--no-mtime"); req.addOption(if (playlist) "--yes-playlist" else "--no-playlist"); req.addOption("--embed-metadata")
                 if (height <= 0) {
                     val format = if (height < 0) "mp3" else "m4a"
                     req.addOption("-f", if (height < 0) "bestaudio" else "bestaudio[ext=m4a]/bestaudio"); req.addOption("-x")
@@ -94,6 +95,9 @@ object Downloader {
                 YoutubeDL.getInstance().execute(req, "yz$id") { progress, eta, line ->
                     val size = Regex("""of\s+~?\s*([\d.]+\s?\w+)""").find(line)?.groupValues?.get(1).orEmpty()
                     val speed = Regex("""at\s+([\d.]+\s?\w+/s)""").find(line)?.groupValues?.get(1).orEmpty()
+                    Regex("""Downloading item (\d+) of (\d+)""").find(line)?.let { m ->
+                        tasks.update { l -> l.map { if (it.id == id) it.copy(item = m.groupValues[1].toInt(), total = m.groupValues[2].toInt(), progress = 0f) else it } }
+                    }
                     val stage = when {
                         line.contains("[Merger]") -> "Merging"
                         line.contains("[ExtractAudio]") || line.contains("[VideoConvertor]") || line.contains("[Fixup") -> "Converting"
@@ -104,6 +108,13 @@ object Downloader {
                             size = size.ifEmpty { it.size }, speed = speed.ifEmpty { it.speed })
                         else it.copy(state = stage, progress = 1f, speed = "")
                     } }
+                }
+                if (playlist) {
+                    // Everything this download saved into its own folder becomes a playlist.
+                    val made = files(app).filter { java.io.File(it.uri.path!!).lastModified() >= started - 5000 && java.io.File(it.uri.path!!).parentFile != dir(app) }
+                    made.groupBy { java.io.File(it.uri.path!!).parentFile!!.name }.forEach { (name, list) ->
+                        Playlists.create(app, name, list.sortedBy { it.uri.path }.map { it.id })
+                    }
                 }
                 tasks.update { l -> l.map { if (it.id == id) it.copy(progress = 1f, state = "Done") else it } }
             } catch (t: Throwable) {

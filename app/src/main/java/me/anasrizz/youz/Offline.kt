@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.graphics.Color
+import androidx.activity.result.IntentSenderRequest
 import android.view.Gravity
 
 class Mp3Service : MediaSessionService() {
@@ -79,19 +80,17 @@ class Mp3Service : MediaSessionService() {
 
 class OfflineActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("library", MODE_PRIVATE) }
-    private var tab by mutableIntStateOf(0)
-    private var items by mutableStateOf(listOf<Library.Item>())
-    private var needAccess by mutableStateOf(false)
+    private val model = me.anasrizz.youz.ui2.OfflineModel()
     private var expanded by mutableStateOf(false)
     private var downloadUrl by mutableStateOf<String?>(null)
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { runCatching { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
         prefs.edit().putStringSet("songs", prefs.getStringSet("songs", emptySet())!! + uris.map { it.toString() }).apply()
-        tab = 1
         refresh()
     }
     private val access = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+    private val deleteRequest = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { refresh() }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -104,10 +103,9 @@ class OfflineActivity : ComponentActivity() {
                     val player = me.anasrizz.youz.ui2.rememberPlayerState(this@OfflineActivity)
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
-                            me.anasrizz.youz.ui2.OfflineLibrary(
-                                player, tab, { tab = it; refresh() }, items, needAccess,
-                                { access.launch(Library.permissions()) }, { picker.launch(arrayOf("audio/*", "video/*")) },
-{ downloadUrl = MainActivity.pageUrl.takeIf { it.contains("youtu") }.orEmpty() },
+                            me.anasrizz.youz.ui2.OfflineScreen(
+                                player, model, { access.launch(Library.permissions()) }, { picker.launch(arrayOf("audio/*", "video/*")) },
+                                { downloadUrl = MainActivity.pageUrl.takeIf { it.contains("youtu") }.orEmpty() },
                                 { list, index ->
                                     player.controller?.pause()
                                     startActivity(Intent(this@OfflineActivity, VideoPlayerActivity::class.java)
@@ -115,7 +113,8 @@ class OfflineActivity : ComponentActivity() {
                                         .putStringArrayListExtra("titles", ArrayList(list.map { it.title }))
                                         .putExtra("index", index))
                                 },
-                                { item -> remove(item) }, androidx.compose.ui.Modifier.weight(1f))
+                                { list -> delete(list) }, { item, name -> rename(item, name) },
+                                androidx.compose.ui.Modifier.weight(1f))
                             if (player.loaded) me.anasrizz.youz.ui2.MiniPlayerBar(player, { expanded = true })
                         }
                         androidx.compose.animation.AnimatedVisibility(
@@ -128,11 +127,13 @@ class OfflineActivity : ComponentActivity() {
                         var done = 0
                         Downloader.tasks.collect { list ->
                             val now = list.count { it.state == "Done" }
-                            if (now != done) { done = now; refresh(); tab = 0 }
+                            if (now != done) { done = now; refresh() }
                         }
                     }
                     downloadUrl?.let { me.anasrizz.youz.ui2.DownloadDialog(it) { downloadUrl = null; refresh() } }
-                    androidx.activity.compose.BackHandler(expanded) { expanded = false }
+                    androidx.activity.compose.BackHandler(expanded || model.open != null || model.selecting) {
+                        when { expanded -> expanded = false; model.selecting -> { model.selecting = false; model.selected = emptySet() }; else -> model.open = null }
+                    }
                 }
             }
         }
@@ -145,35 +146,51 @@ class OfflineActivity : ComponentActivity() {
         if (intent.getBooleanExtra("expand", false)) expanded = true
     }
 
-    private fun remove(item: Library.Item) {
-        if (item.uri.scheme == "file") {
-            Sheet(this, "Delete download?", "\"${item.title}\" will be removed from your phone. This cannot be undone.")
-                .button("Delete") {
-                    java.io.File(item.uri.path!!).delete()
-                    Downloader.tasks.value.filter { it.state == "Done" && it.title == item.title }.forEach { Downloader.cancel(it.id) }
-                    refresh()
-                }.button("Keep").show()
-        } else if (item.uri.authority == "media") {
-            Sheet(this, item.title, "Files found on this phone are managed by Android. Delete them in your Files app.").button("OK").show()
-        } else {
-            Sheet(this, item.title, "Remove from this list? The file stays on your device.")
-                .button("Remove") {
-                    prefs.edit().putStringSet("songs", prefs.getStringSet("songs", emptySet())!! - item.uri.toString()).apply()
-                    refresh()
-                }.button("Cancel").show()
+    private fun delete(list: List<Library.Item>) {
+        val own = list.filter { it.uri.scheme == "file" }
+        own.forEach { java.io.File(it.uri.path!!).delete() }
+        val media = list.filter { it.uri.authority == "media" }
+        val picked = list.filter { it !in own && it !in media }
+        if (picked.isNotEmpty()) prefs.edit().putStringSet("songs", prefs.getStringSet("songs", emptySet())!! - picked.map { it.id }.toSet()).apply()
+        if (media.isNotEmpty()) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                runCatching { deleteRequest.launch(IntentSenderRequest.Builder(android.provider.MediaStore.createDeleteRequest(contentResolver, media.map { it.uri }).intentSender).build()) }
+            } else media.forEach { runCatching { contentResolver.delete(it.uri, null, null) } }
         }
+        Playlists.forget(this, list.map { it.id })
+        Downloader.tasks.value.filter { t -> t.state == "Done" && list.any { it.title == t.title } }.forEach { Downloader.cancel(it.id) }
+        refresh()
+    }
+
+    private fun rename(item: Library.Item, wanted: String) {
+        val file = java.io.File(item.uri.path ?: return)
+        val clean = wanted.replace(Regex("""[\\/:*?"<>|]"""), " ").trim().ifEmpty { return }
+        val target = java.io.File(file.parentFile, clean + "." + file.extension)
+        if (target.exists() || !file.renameTo(target)) {
+            Toast.makeText(this, "Could not rename. That name may already exist.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Playlists.replace(this, item.id, Uri.fromFile(target).toString())
+        refresh()
     }
 
     private fun refresh() {
         val extra = prefs.getStringSet("songs", emptySet())!!.mapNotNull { s ->
             val uri = Uri.parse(s)
+            val video = contentResolver.getType(uri)?.startsWith("video") == true
             runCatching { contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) Library.Item(uri, it.getString(0), "", 0, false, false) else null } }.getOrNull()
+                ?.use { if (it.moveToFirst()) Library.Item(uri, it.getString(0), "", 0, video, false) else null } }.getOrNull()
         }
-        val scanned = Library.scan(this) + Downloader.files(this)
-        needAccess = !Library.allowed(this)
-        items = if (tab == 0) scanned.filter { it.downloaded }
-        else (scanned.filter { !it.downloaded } + extra).sortedBy { it.title.lowercase() }
+        val mine = Downloader.files(this)
+        model.items = (Library.scan(this) + extra + mine).distinctBy { it.id }
+        model.playlists = Playlists.all(this)
+        model.needAccess = !Library.allowed(this)
+        model.youzBytes = mine.sumOf { java.io.File(it.uri.path!!).length() }
+        runCatching {
+            val stat = android.os.StatFs(android.os.Environment.getExternalStorageDirectory().path)
+            model.totalBytes = stat.totalBytes; model.freeBytes = stat.availableBytes
+        }
+        model.selected = model.selected.filter { id -> model.items.any { it.id == id } }.toSet()
     }
 
     override fun onStart() { super.onStart(); refresh() }

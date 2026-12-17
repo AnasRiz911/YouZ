@@ -63,6 +63,8 @@ fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var height by remember { mutableIntStateOf(720) }
+    val playlistOnly = url.contains("/playlist")
+    var wholePlaylist by remember { mutableStateOf(url.contains("list=")) }
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(32.dp),
@@ -72,7 +74,7 @@ fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
                 if (info == null) {
                     Text("Paste a video or audio link. YouZ reads its details first, then you choose the quality.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedTextField(url, { url = it.trim(); error = null }, label = { Text("Link") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+                    OutlinedTextField(url, { url = it.trim(); error = null; wholePlaylist = it.contains("list=") }, label = { Text("Link") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !busy)
                     if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Reading the link. The first time can take a minute while the downloader starts.", style = MaterialTheme.typography.bodySmall) }
                 } else {
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -80,6 +82,15 @@ fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
                             Text(info!!.title, style = MaterialTheme.typography.titleMedium, maxLines = 3)
                             Text(listOf(info!!.uploader, if (info!!.seconds > 0) Library.time(info!!.seconds * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (url.contains("list=") || playlistOnly) Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                Text("Download the whole playlist", style = MaterialTheme.typography.bodyLarge)
+                                Text("Saved together and added to Playlists", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            androidx.compose.material3.Switch(wholePlaylist || playlistOnly, { wholePlaylist = it }, enabled = !playlistOnly)
                         }
                     }
                     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -109,12 +120,12 @@ fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
             if (info == null) Button(enabled = url.isNotEmpty() && !busy, onClick = {
                 busy = true; error = null
                 scope.launch {
-                    runCatching { Downloader.info(ctx, url) }.onSuccess { info = it }
+                    runCatching { if (playlistOnly) Downloader.Info("Playlist", "", 0) else Downloader.info(ctx, url) }.onSuccess { info = it }
                         .onFailure { error = (it.message ?: "Could not read that link").lines().last { s -> s.isNotBlank() }.take(160) }
                     busy = false
                 }
             }) { Text(if (busy) "Checking…" else "Check link") }
-            else Button(onClick = { Downloader.start(ctx, url, info!!.title, height); onDismiss() }) { Text("Start download") }
+            else Button(onClick = { Downloader.start(ctx, url, info!!.title, height, wholePlaylist || playlistOnly); onDismiss() }) { Text("Start download") }
         },
         dismissButton = { TextButton(onDismiss) { Text(if (info == null) "Cancel" else "Back") } },
     )
@@ -146,7 +157,7 @@ fun DownloadCards() {
                     }
                     val detail = when (t.state) {
                         "Starting" -> "Getting ready…"
-                        "Downloading" -> listOf("${(t.progress * 100).toInt()}%", t.size.takeIf { it.isNotEmpty() }?.let { "of $it" }, t.speed.takeIf { it.isNotEmpty() },
+                        "Downloading" -> listOf(if (t.total > 0) "Item ${t.item} of ${t.total}" else null, "${(t.progress * 100).toInt()}%", t.size.takeIf { it.isNotEmpty() }?.let { "of $it" }, t.speed.takeIf { it.isNotEmpty() },
                             t.eta.takeIf { it > 0 }?.let { "${it}s left" }).filterNotNull().joinToString(" · ")
                         "Merging" -> "Joining video and audio…"
                         "Converting" -> "Converting…"

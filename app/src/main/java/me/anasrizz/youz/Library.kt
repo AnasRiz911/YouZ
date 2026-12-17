@@ -9,7 +9,7 @@ import android.provider.MediaStore
 
 /** Audio and video files stored on this phone. Everything here plays without internet. */
 object Library {
-    data class Item(val uri: Uri, val title: String, val artist: String, val durationMs: Long, val video: Boolean, val downloaded: Boolean)
+    data class Item(val uri: Uri, val title: String, val artist: String, val durationMs: Long, val video: Boolean, val downloaded: Boolean) { val id get() = uri.toString() }
 
     fun permissions(): Array<String> =
         if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VIDEO)
@@ -33,7 +33,7 @@ object Library {
                     val title = c.getString(1)?.takeIf { it.isNotBlank() } ?: c.getString(2).orEmpty()
                     val artist = if (video) "" else c.getString(5).orEmpty().takeIf { it != "<unknown>" }.orEmpty()
                     out += Item(android.content.ContentUris.withAppendedId(base, id), title, artist, ms, video,
-                        path.contains("/Download", ignoreCase = true))
+                        false)
                 }
             }
         }
