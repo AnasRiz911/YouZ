@@ -81,6 +81,7 @@ class ExtensionsActivity : ComponentActivity() {
                 button("${item.getString("name")} · $state") { manageDev(i) }
             }
             title("Add")
+            button("Install YouTube Downloader (avi12)") { fromRelease() }
             button("Install from addons.mozilla.org") { fromStore() }
             button("Install signed XPI or ZIP file") { xpiPicker.launch(arrayOf("*/*")) }
             button("Load developer ZIP") { zipPicker.launch(arrayOf("*/*")) }
@@ -104,6 +105,29 @@ class ExtensionsActivity : ComponentActivity() {
         }
         if (!ext.isBuiltIn) sheet.button("Delete") { controller.uninstall(ext).done() }
         sheet.button("Close").show()
+    }
+
+    // YouTube Downloader by avi12 (Apache-2.0, https://github.com/avi12/youtube-downloader).
+    // Not bundled: its newest signed Firefox build is looked up from the project's releases and installed from there.
+    private fun fromRelease() {
+        Sheet(this, "YouTube Downloader by avi12",
+            "Downloading videos may break YouTube's Terms of Service. Only save what you have the right to keep. " +
+                "This is a third-party extension, and it may not work fully on Android.")
+            .button("Install") {
+                Thread {
+                    runCatching {
+                        val api = java.net.URL("https://api.github.com/repos/avi12/youtube-downloader/releases/latest")
+                        val conn = (api.openConnection() as java.net.HttpURLConnection).apply {
+                            setRequestProperty("Accept", "application/vnd.github+json"); connectTimeout = 15000; readTimeout = 15000
+                        }
+                        val assets = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getJSONArray("assets")
+                        val url = (0 until assets.length()).map { assets.getJSONObject(it) }
+                            .firstOrNull { it.getString("name").endsWith(".xpi") }
+                            ?.getString("browser_download_url") ?: error("No Firefox (.xpi) file in the latest release")
+                        runOnUiThread { install(url) }
+                    }.onFailure { runOnUiThread { fail(it) } }
+                }.start()
+            }.button("Cancel").show()
     }
 
     private fun fromStore() {

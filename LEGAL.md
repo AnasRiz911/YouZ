@@ -6,7 +6,7 @@ YouZ is an unofficial, independent app. It is not affiliated with, sponsored or 
 ## Terms of use
 Your use of YouTube through this app remains subject to the YouTube Terms of Service, which restrict ad blocking and background playback. Using these features is at your own risk, including possible action against your account.
 
-Only add audio you own or have permission to use.
+Only add audio you own or have permission to use. Extensions that save videos from YouTube, such as the optional YouTube Downloader by avi12, can break YouTube's Terms of Service and copyright law; you are responsible for how you use them.
 
 ## Privacy
 YouZ has no analytics and no servers of its own. It contacts YouTube/Google, GitHub (update checks), and whatever uBlock Origin fetches for its filter lists. Sign-in happens on Google's own page.

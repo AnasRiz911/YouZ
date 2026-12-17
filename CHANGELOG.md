@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0 (2026-12-17)
+- Extensions: one-tap install of YouTube Downloader by avi12 (Apache-2.0) from its latest release. It is not bundled, and may not work fully on Android
+- Legal notes updated
+
 ## 1.8.0 (2026-12-17)
 - Dock editor: add, remove and reorder items, including History, Share and Reload; hide labels
 - Colour themes, start page and page text size

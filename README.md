@@ -23,7 +23,7 @@
 - Offline player for audio files already on your device, with a playback notification
 - Update prompt when a new release is published
 
-YouZ does not download media from YouTube.
+YouZ itself does not download media from YouTube. The extension manager can install third-party extensions, including [YouTube Downloader by avi12](https://github.com/avi12/youtube-downloader) (Apache-2.0, installed from its releases, not bundled). Its availability and behaviour on Android are up to that project.
 
 ## Install
 1. Download the APK from the [latest release](https://github.com/AnasRiz911/YouZ/releases/latest).
