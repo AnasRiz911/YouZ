@@ -58,7 +58,7 @@ class ExtensionsActivity : ComponentActivity() {
     })
     private fun button(text: String, run: () -> Unit) = box.addView(Ui.row(this, text, run))
     private fun fail(error: Throwable?) {
-        Sheet(this, "Could not complete", error?.message ?: error.toString()).button("OK").show()
+        Sheet(this, "Could not complete", reason(error)).button("OK").show()
     }
     private fun <T> GeckoResult<T>.done() = accept({ refresh() }, { fail(it) })
     private fun install(url: String) = controller.install(url).done()
@@ -130,13 +130,53 @@ class ExtensionsActivity : ComponentActivity() {
             }.button("Cancel").show()
     }
 
+    /** Picks the newest version that is built for Android and runs on this engine. */
+    private fun installFromStore(slug: String) {
+        val wait = Sheet(this, "Finding an Android version").also { it.progress(); it.show() }
+        val engine = org.mozilla.geckoview.BuildConfig.MOZILLA_VERSION.substringBefore('.').toInt()
+        Thread {
+            val result = runCatching {
+                val api = "https://addons.mozilla.org/api/v5/addons/addon/${Uri.encode(slug)}/versions/?page_size=50"
+                val connection = java.net.URL(api).openConnection() as java.net.HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                require(connection.responseCode != 404) { "No add-on called \"$slug\" was found." }
+                val versions = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).getJSONArray("results")
+                val match = (0 until versions.length()).map { versions.getJSONObject(it) }.firstOrNull {
+                    val min = it.getJSONObject("compatibility").optJSONObject("android")?.optString("min")
+                    min != null && min.substringBefore('.').toInt() <= engine
+                }
+                requireNotNull(match) { "This add-on has no Android version that works with YouZ." }
+                    .getJSONObject("file").getString("url")
+            }
+            runOnUiThread {
+                wait.dismiss()
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess { install(it) }.onFailure { fail(it) }
+            }
+        }.start()
+    }
+
+    private fun reason(error: Throwable?): String {
+        val code = (error as? WebExtension.InstallException)?.code
+        return when (code) {
+            null -> error?.message ?: error.toString()
+            -1 -> "The download failed. Check your connection."
+            -3 -> "The file is damaged or is not an extension."
+            -5 -> "The extension is not signed by Mozilla. Use Load developer ZIP instead."
+            -10 -> "Mozilla has blocked this extension."
+            -11 -> "This extension does not work on Android, or needs a newer engine than YouZ has."
+            else -> "Installation failed (code $code)."
+        }
+    }
+
     private fun fromStore() {
         val sheet = Sheet(this, "Add from Mozilla", "Paste the add-on page link or its short name.")
         val field = sheet.input("ublock-origin")
         sheet.button("Install") {
             val text = field.text.toString().trim().trimEnd('/')
             val slug = text.substringAfter("/addon/", text).substringBefore('/')
-            if (slug.isNotEmpty()) install("https://addons.mozilla.org/firefox/downloads/latest/$slug/latest.xpi")
+            if (slug.isNotEmpty()) installFromStore(slug)
         }.button("Cancel").show()
     }
 

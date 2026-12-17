@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.2 (2026-12-17)
+- Add-ons from Mozilla now install an Android-compatible version
+- Plain explanations instead of install error codes
+
 ## 1.11.1 (2026-12-17)
 - Fixed: the Offline screen crashed when opened (list adapter); the screen is now fully Compose
 - Docs: README and LEGAL updated for the new player, credits and licences; honest note that the avi12 extension may be refused by Android's engine
