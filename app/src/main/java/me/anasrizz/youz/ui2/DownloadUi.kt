@@ -49,7 +49,8 @@ private val choices = listOf(
     Triple(1080, "Video · Full HD", "Best picture, biggest file"),
     Triple(720, "Video · HD", "Good picture, recommended"),
     Triple(480, "Video · Standard", "Smaller file, saves space"),
-    Triple(0, "Audio only · M4A", "Music or podcasts, smallest file"),
+    Triple(-1, "Audio only · MP3", "Plays on any device or player"),
+    Triple(0, "Audio only · M4A", "Best sound for its size"),
 )
 
 /** Two steps: paste a link and check it, then pick exactly what to save. */

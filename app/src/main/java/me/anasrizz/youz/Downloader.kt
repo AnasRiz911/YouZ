@@ -71,11 +71,11 @@ object Downloader {
         runCatching { YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel.STABLE) }
     }
 
-    /** [height] 0 means audio only. */
+    /** [height]: 0 = audio as M4A, -1 = audio as MP3, otherwise the video height limit. */
     fun start(ctx: Context, url: String, title: String, height: Int) {
         val app = ctx.applicationContext
         val id = next++
-        tasks.update { it + Task(id, title, if (height == 0) "Audio (M4A)" else "Video up to ${height}p") }
+        tasks.update { it + Task(id, title, when { height == 0 -> "Audio (M4A)"; height < 0 -> "Audio (MP3)"; else -> "Video up to ${height}p" }) }
         ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
         running[id] = scope.launch {
             try {
@@ -83,8 +83,11 @@ object Downloader {
                 val req = YoutubeDLRequest(url)
                 req.addOption("-o", dir(app).absolutePath + "/%(title).120B.%(ext)s")
                 req.addOption("--no-mtime"); req.addOption("--no-playlist"); req.addOption("--embed-metadata")
-                if (height == 0) {
-                    req.addOption("-f", "bestaudio[ext=m4a]/bestaudio"); req.addOption("-x"); req.addOption("--audio-format", "m4a")
+                if (height <= 0) {
+                    val format = if (height < 0) "mp3" else "m4a"
+                    req.addOption("-f", if (height < 0) "bestaudio" else "bestaudio[ext=m4a]/bestaudio"); req.addOption("-x")
+                    req.addOption("--audio-format", format)
+                    if (height < 0) req.addOption("--audio-quality", "0")
                 } else {
                     req.addOption("-f", "bv*[height<=$height]+ba/b[height<=$height]/b"); req.addOption("--merge-output-format", "mp4")
                 }

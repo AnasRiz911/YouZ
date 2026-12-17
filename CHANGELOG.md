@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.14.1 (2026-12-17)
+- Download audio as MP3 (best quality) as well as M4A
+
 ## 1.14.0 (2026-12-17)
 - Offline section redesigned: New download button, clear quality choices, a card per download with progress bar, size, speed, time left and status (merging, converting, saved, failed with reason)
 - Finished downloads appear in Downloaded straight away, with video thumbnails, length, size and a delete button
