@@ -41,6 +41,8 @@ object Updates {
     private var sheet: Sheet? = null
     private var checked = 0L
     private var pending = false
+    /** One download at a time, even if the sheet is closed and reopened. */
+    private val busy = java.util.concurrent.atomic.AtomicBoolean()
 
     fun check(activity: Activity, manual: Boolean = false) {
         if (sheet?.showing == true && sheet?.owner == activity) return
@@ -71,11 +73,12 @@ object Updates {
         val size = "%.1f MB".format(release.download / 1048576.0)
         val notes = "Build ${release.code} · $size download\n\n" + release.notes.replace("\r", "").trim()
         val offer = Sheet(activity, "YouZ ${release.name}", notes, false)
-        var busy = false
         var bar: android.widget.ProgressBar? = null
         offer.button("Update now", false) {
-            if (busy) return@button
-            busy = true
+            if (!busy.compareAndSet(false, true)) {
+                offer.message("Already downloading. Android will ask to install when it finishes.")
+                return@button
+            }
             offer.message("Downloading…")
             if (bar == null) bar = offer.progress()
             Thread {
@@ -95,7 +98,7 @@ object Updates {
                     }
                 }
                 activity.runOnUiThread {
-                    busy = false
+                    busy.set(false)
                     offer.message(if (result.isSuccess) "Downloaded. Tap Update now to open the installer again."
                         else "Download failed. Tap Update now to retry.")
                 }

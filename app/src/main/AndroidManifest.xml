@@ -19,6 +19,7 @@
         <activity android:name=".OfflineActivity"/>
         <activity android:name=".ExtensionsActivity"/>
         <activity android:name=".PageActivity"/>
+        <activity android:name=".CustomizeActivity"/>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="me.anasrizz.youz.share"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths"/>

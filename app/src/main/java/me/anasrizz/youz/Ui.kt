@@ -28,12 +28,22 @@ object Ui {
 
     /** Android 12 and newer: take the palette from the wallpaper. */
     fun load(context: Context) {
-        if (Build.VERSION.SDK_INT < 31) return
-        BG = context.getColor(android.R.color.system_neutral1_900)
-        CARD = context.getColor(android.R.color.system_neutral1_800)
-        TONAL = context.getColor(android.R.color.system_neutral2_700)
-        ACCENT = context.getColor(android.R.color.system_accent1_200)
-        ON_ACCENT = context.getColor(android.R.color.system_accent1_800)
+        val preset = when (Config.theme(context)) {
+            "Lavender" -> listOf("#141318", "#211F26", "#36343B", "#D0BCFF", "#381E72")
+            "Blue" -> listOf("#111418", "#1D2024", "#33373D", "#A8C8FF", "#06305F")
+            "Coral" -> listOf("#181211", "#261D1C", "#3D302E", "#FFB4A8", "#561E16")
+            else -> null
+        }
+        if (preset == null && Build.VERSION.SDK_INT >= 31) {
+            BG = context.getColor(android.R.color.system_neutral1_900)
+            CARD = context.getColor(android.R.color.system_neutral1_800)
+            TONAL = context.getColor(android.R.color.system_neutral2_700)
+            ACCENT = context.getColor(android.R.color.system_accent1_200)
+            ON_ACCENT = context.getColor(android.R.color.system_accent1_800)
+            return
+        }
+        val colors = (preset ?: listOf("#141318", "#211F26", "#36343B", "#D0BCFF", "#381E72")).map(Color::parseColor)
+        BG = colors[0]; CARD = colors[1]; TONAL = colors[2]; ACCENT = colors[3]; ON_ACCENT = colors[4]
     }
 
     /** A settings row. Neighbouring rows are joined into one card by group(). */
@@ -94,21 +104,45 @@ object Ui {
     /** Floating navigation shared by every screen. */
     fun dock(activity: Activity, current: String) = LinearLayout(activity).apply {
         load(activity)
+        var stamp = Config.stamp(activity)
+        var theme = Config.theme(activity)
+        fill(activity, this, current)
+        // Pick up changes made on the Customise screen when this screen comes back.
+        viewTreeObserver.addOnWindowFocusChangeListener { focused ->
+            if (!focused || stamp == Config.stamp(activity)) return@addOnWindowFocusChangeListener
+            stamp = Config.stamp(activity)
+            val recolor = theme != Config.theme(activity)
+            theme = Config.theme(activity)
+            load(activity)
+            if (recolor && activity !is MainActivity && activity !is CustomizeActivity) activity.recreate()
+            else fill(activity, this, if (activity is MainActivity) "Home" else current)
+        }
+    }
+
+    private fun fill(activity: Activity, bar: LinearLayout, current: String) = bar.run {
+        removeAllViews()
         background = round(CARD, 96f)
         setPadding(8, 20, 8, 16)
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(24, 8, 24, 16) }
+        if (layoutParams == null) layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(24, 8, 24, 16) }
         fun go(target: Class<*>, url: String? = null) {
             activity.startActivity(Intent(activity, target).putExtra("url", url)
                 .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
         fun web(url: String?) = go(MainActivity::class.java, url)
-        val items = listOf<Triple<String, Int, () -> Unit>>(
-            Triple("Home", R.drawable.ic_home) { web(if (current == "Home") "https://m.youtube.com/" else null) },
-            Triple("Subs", R.drawable.ic_subs) { web("https://m.youtube.com/feed/subscriptions") },
-            Triple("You", R.drawable.ic_you) { web("https://m.youtube.com/feed/library") },
-            Triple("Offline", R.drawable.ic_note) { go(OfflineActivity::class.java) },
-            Triple("YouZ", R.drawable.ic_tune) { go(MenuActivity::class.java) })
-        items.forEach { (label, icon, run) ->
+        Config.dock(activity).forEach { label ->
+            val (icon, run) = when (label) {
+                "Home" -> R.drawable.ic_home to { web(if (current == "Home") "https://m.youtube.com/" else null) }
+                "Subs" -> R.drawable.ic_subs to { web("https://m.youtube.com/feed/subscriptions") }
+                "You" -> R.drawable.ic_you to { web("https://m.youtube.com/feed/library") }
+                "History" -> R.drawable.ic_history to { web("https://m.youtube.com/feed/history") }
+                "Offline" -> R.drawable.ic_note to { go(OfflineActivity::class.java) }
+                "Share" -> R.drawable.ic_share to {
+                    activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, MainActivity.pageUrl.ifEmpty { "https://m.youtube.com" }), "Share"))
+                }
+                "Reload" -> R.drawable.ic_reload to { MainActivity.dirty = true; web(null) }
+                else -> R.drawable.ic_tune to { go(MenuActivity::class.java) }
+            }
             addView(LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -116,7 +150,10 @@ object Ui {
                 contentDescription = label
                 addView(ImageView(activity).apply { setImageResource(icon); setPadding(0, 12, 0, 12) },
                     LinearLayout.LayoutParams(160, 84))
-                addView(TextView(activity).apply { text = label; textSize = 12f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 0) })
+                addView(TextView(activity).apply {
+                    text = label; textSize = 12f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 0); maxLines = 1
+                    if (!Config.labels(activity)) visibility = android.view.View.GONE
+                })
                 setOnClickListener { run() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }

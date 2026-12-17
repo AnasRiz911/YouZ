@@ -25,6 +25,19 @@ import android.view.Gravity
 
 class Mp3Service : MediaSessionService() {
     private var session: MediaSession? = null
+
+    companion object {
+        /** Minutes chosen for the sleep timer, 0 when off. */
+        var minutes = 0
+        private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        private var player: Player? = null
+        private val sleep = Runnable { player?.pause(); minutes = 0 }
+        fun sleepAfter(value: Int) {
+            minutes = value
+            handler.removeCallbacks(sleep)
+            if (value > 0) handler.postDelayed(sleep, value * 60_000L)
+        }
+    }
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
@@ -40,6 +53,7 @@ class Mp3Service : MediaSessionService() {
                 items: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> =
                 Futures.immediateFuture(items.map { it.buildUpon().setUri(Uri.parse(it.mediaId)).build() }.toMutableList())
         }
+        Mp3Service.player = player
         session = MediaSession.Builder(this, player).setCallback(callback).setSessionActivity(PendingIntent.getActivity(
             this, 3, Intent(this, OfflineActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()
         setMediaNotificationProvider(DefaultMediaNotificationProvider.Builder(this).build()
@@ -50,6 +64,8 @@ class Mp3Service : MediaSessionService() {
         if (session?.player?.playWhenReady != true) stopSelf()
     }
     override fun onDestroy() {
+        sleepAfter(0)
+        Mp3Service.player = null
         session?.run { player.release(); release() }
         session = null
         super.onDestroy()
@@ -121,6 +137,14 @@ class OfflineActivity : ComponentActivity() {
             }
         }
         controls.addView(LinearLayout(this).apply { addView(weighted(shuffle, 1f)); addView(weighted(repeat, 1f)) })
+        lateinit var timer: Button
+        fun timerLabel() = if (Mp3Service.minutes == 0) "Sleep timer off" else "Stop after ${Mp3Service.minutes} min"
+        timer = Ui.button(this, timerLabel()) {
+            val choices = listOf(0, 15, 30, 60)
+            if (player != null) Mp3Service.sleepAfter(choices[(choices.indexOf(Mp3Service.minutes) + 1) % choices.size])
+            timer.text = timerLabel()
+        }
+        controls.addView(timer)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 32, 32, 32)

@@ -39,6 +39,7 @@ jobs:
             adb exec-out screencap -p > docs/images/offline.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
             adb shell am start -n me.anasrizz.youz/.MenuActivity && sleep 8 || echo 'failed: adb shell am start -n me.anasrizz.youz/.MenuActivity && sleep 8' >> test/errors.txt
             adb exec-out screencap -p > docs/images/youz.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
+            adb shell am start -n me.anasrizz.youz/.CustomizeActivity && sleep 8 && adb exec-out screencap -p > test/custom.png
             adb shell am start -n me.anasrizz.youz/.ExtensionsActivity && sleep 8 || echo 'failed: adb shell am start -n me.anasrizz.youz/.ExtensionsActivity && sleep 8' >> test/errors.txt
             adb exec-out screencap -p > test/extensions.png || echo 'failed: adb exec-out screencap -p' >> test/errors.txt
             adb shell am start -W -a android.intent.action.VIEW -d https://youtu.be/aqz-KE-bpKQ me.anasrizz.youz && sleep 30 || echo 'failed: adb shell am start -W -a android.intent.action.VIEW -d https://youtu.be/aqz-KE-bpKQ me.anasrizz.youz && sleep 30' >> test/errors.txt

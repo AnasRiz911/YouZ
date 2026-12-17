@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
     private fun open() {
         if (loaded) return
         loaded = true
-        session.loadUri(target(intent) ?: HOME)
+        session.loadUri(target(intent) ?: Config.start(this).second)
     }
     private lateinit var session: GeckoSession
     private var canGoBack = false
@@ -208,6 +208,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         session.setActive(true)
+        runtime(this).settings.fontSizeFactor = Config.size(this) / 100f
         if (dirty) { dirty = false; session.reload() }
         Updates.check(this)
     }

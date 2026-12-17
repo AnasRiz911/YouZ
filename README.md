@@ -17,6 +17,8 @@
 - Material Expressive style, animated splash and floating pill dock
 - Extension manager, including developer ZIP loading
 - Share the app with a contact from the menu
+- Editable dock, colour themes, start page and text size
+- Sleep timer for offline audio
 - Background playback
 - Offline player for audio files already on your device, with a playback notification
 - Update prompt when a new release is published

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 (2026-12-17)
+- Dock editor: add, remove and reorder items, including History, Share and Reload; hide labels
+- Colour themes, start page and page text size
+- Sleep timer for offline audio
+- Fixed: tapping Later during a download could start a second download over the first
+
 ## 1.7.3 (2026-12-17)
 - Share YouZ: send the APK to a contact or app from the YouZ menu
 

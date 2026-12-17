@@ -14,6 +14,9 @@ class MenuActivity : ComponentActivity() {
         fun button(t: String, run: () -> Unit) = box.addView(Ui.row(this, t, run))
         fun open(url: String) { startActivity(Intent(this, MainActivity::class.java).putExtra("url", url)); finish() }
 
+        title("Personalise")
+        button("Customise dock and look") { startActivity(Intent(this, CustomizeActivity::class.java)) }
+
         title("This page")
         button("Share") {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
