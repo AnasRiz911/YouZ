@@ -96,7 +96,7 @@ object Updates {
                 }
                 activity.runOnUiThread {
                     busy = false
-                    offer.message(if (result.isSuccess) "Confirm the installation when Android asks. Tap Update now to retry."
+                    offer.message(if (result.isSuccess) "Downloaded. Tap Update now to open the installer again."
                         else "Download failed. Tap Update now to retry.")
                 }
             }.start()
@@ -107,14 +107,19 @@ object Updates {
 
     /** Downloads a patch when one fits, otherwise the whole APK, then hands the APK to Android. */
     private fun install(context: Context, release: Release, progress: (Long, Long) -> Unit) {
-        val apk = File(context.cacheDir, "update.apk")
-        val part = File(context.cacheDir, "update.part")
-        val patched = release.patch != null && runCatching {
-            download(release.patch, part, progress)
-            part.inputStream().use { Patch.apply(File(context.applicationInfo.sourceDir), it, apk) }
-        }.isSuccess
-        if (!patched) download(release.apk, apk, progress)
-        part.delete()
+        // Kept until the new version runs, so a cancelled install needs no second download.
+        val apk = File(context.cacheDir, "update-${release.code}.apk")
+        if (apk.length() != release.apkSize) {
+            val ready = File(context.cacheDir, "update.tmp")
+            val part = File(context.cacheDir, "update.part")
+            val patched = release.patch != null && runCatching {
+                download(release.patch, part, progress)
+                part.inputStream().use { Patch.apply(File(context.applicationInfo.sourceDir), it, ready) }
+            }.isSuccess
+            if (!patched) download(release.apk, ready, progress)
+            part.delete()
+            require(ready.renameTo(apk)) { "Could not save the update" }
+        }
         val installer = context.packageManager.packageInstaller
         val id = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL))
         installer.openSession(id).use { session ->
@@ -122,10 +127,17 @@ object Updates {
                 apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
             }
-            apk.delete()
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             session.commit(PendingIntent.getBroadcast(context, id, Intent(context, InstallReceiver::class.java), flags).intentSender)
+        }
+    }
+
+    /** Removes downloads that are already installed. */
+    fun cleanUp(context: Context) {
+        context.cacheDir.listFiles()?.forEach {
+            val code = it.name.removePrefix("update-").removeSuffix(".apk").toIntOrNull()
+            if (code != null && code <= BuildConfig.VERSION_CODE) it.delete()
         }
     }
 
@@ -174,7 +186,8 @@ class InstallReceiver : BroadcastReceiver() {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             if (status != PackageInstaller.STATUS_SUCCESS) android.widget.Toast.makeText(context,
-                "Update not installed: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
+                if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "Install cancelled. Tap Update now to continue."
+                else "Update not installed: " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
                 android.widget.Toast.LENGTH_LONG).show()
             return
         }

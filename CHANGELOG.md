@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.2 (2026-12-17)
+- Cancelling the install keeps the download, so Update now reopens the installer
+
 ## 1.7.1 (2026-12-17)
 - Fixed "not an APK" error when updating to 1.7.0
 
