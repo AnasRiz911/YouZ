@@ -80,8 +80,14 @@ class ExtensionsActivity : ComponentActivity() {
                 val state = if (item.getBoolean("enabled")) "On" else "Off"
                 button("${item.getString("name")} · $state") { manageDev(i) }
             }
+            val names = (installed.orEmpty().map { it.metaData.name.orEmpty() }).joinToString("|")
+            val quick = listOf("Dark Reader" to "darkreader", "SponsorBlock" to "sponsorblock", "uBlacklist" to "ublacklist")
+                .filterNot { names.contains(it.first, ignoreCase = true) }
+            if (quick.isNotEmpty()) title("Quick install")
+            quick.forEach { (name, slug) -> button(name) { installFromStore(slug) } }
             title("Add")
             button("Install YouTube Downloader (avi12)") { fromRelease() }
+            button("Search Mozilla add-ons") { search() }
             button("Install from addons.mozilla.org") { fromStore() }
             button("Install signed XPI or ZIP file") { xpiPicker.launch(arrayOf("*/*")) }
             button("Load developer ZIP") { zipPicker.launch(arrayOf("*/*")) }
@@ -168,6 +174,46 @@ class ExtensionsActivity : ComponentActivity() {
             -11 -> "This extension does not work on Android, or needs a newer engine than YouZ has."
             else -> "Installation failed (code $code)."
         }
+    }
+
+    private fun search() {
+        val sheet = Sheet(this, "Search add-ons", "Shows extensions made for Android.")
+        val field = sheet.input("Name or purpose")
+        sheet.button("Search") {
+            val query = field.text.toString().trim()
+            if (query.isNotEmpty()) results(query)
+        }.button("Cancel").show()
+    }
+
+    private fun results(query: String) {
+        val wait = Sheet(this, "Searching").also { it.progress(); it.show() }
+        Thread {
+            val result = runCatching {
+                val api = "https://addons.mozilla.org/api/v5/addons/search/?app=android&type=extension&page_size=8&q=${Uri.encode(query)}"
+                val connection = java.net.URL(api).openConnection()
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                val found = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() }).getJSONArray("results")
+                (0 until found.length()).map { i ->
+                    val item = found.getJSONObject(i)
+                    // Names are given per language.
+                    val names = item.getJSONObject("name")
+                    val name = names.optString("en-US").ifEmpty {
+                        names.keys().asSequence().map { names.optString(it) }.firstOrNull { it.isNotEmpty() && it != "null" } ?: item.getString("slug")
+                    }
+                    name to item.getString("slug")
+                }
+            }
+            runOnUiThread {
+                wait.dismiss()
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess { list ->
+                    val sheet = Sheet(this, "Results", if (list.isEmpty()) "Nothing found for \"$query\"." else "Tap one to install it.")
+                    list.forEach { (name, slug) -> sheet.button(name) { installFromStore(slug) } }
+                    sheet.button("Close").show()
+                }.onFailure { fail(it) }
+            }
+        }.start()
     }
 
     private fun fromStore() {

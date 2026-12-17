@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0 (2026-12-17)
+- Search Mozilla add-ons inside YouZ
+- One-tap install for Dark Reader, SponsorBlock and uBlacklist
+
 ## 1.11.2 (2026-12-17)
 - Add-ons from Mozilla now install an Android-compatible version
 - Plain explanations instead of install error codes
