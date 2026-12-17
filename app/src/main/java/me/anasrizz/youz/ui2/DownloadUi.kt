@@ -3,14 +3,29 @@ package me.anasrizz.youz.ui2
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,13 +36,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.anasrizz.youz.Downloader
 import me.anasrizz.youz.Library
 
+private val choices = listOf(
+    Triple(1080, "Video · Full HD", "Best picture, biggest file"),
+    Triple(720, "Video · HD", "Good picture, recommended"),
+    Triple(480, "Video · Standard", "Smaller file, saves space"),
+    Triple(0, "Audio only · M4A", "Music or podcasts, smallest file"),
+)
+
+/** Two steps: paste a link and check it, then pick exactly what to save. */
 @Composable
 fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -39,22 +64,43 @@ fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
     var height by remember { mutableIntStateOf(720) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Download for offline") },
+        shape = RoundedCornerShape(32.dp),
+        title = { Text(if (info == null) "New download" else "Choose what to save") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(url, { url = it.trim(); info = null }, label = { Text("Video or audio link") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                info?.let {
-                    Text(it.title, style = MaterialTheme.typography.titleSmall)
-                    Text(listOf(it.uploader, if (it.seconds > 0) Library.time(it.seconds * 1000L) else "").filter { s -> s.isNotEmpty() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(1080 to "1080p", 720 to "720p", 480 to "480p", 0 to "Audio").forEach { (h, label) ->
-                            FilterChip(height == h, { height = h }, { Text(label) })
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (info == null) {
+                    Text("Paste a video or audio link. YouZ reads its details first, then you choose the quality.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(url, { url = it.trim(); error = null }, label = { Text("Link") }, singleLine = true, modifier = Modifier.fillMaxWidth(), enabled = !busy)
+                    if (busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Reading the link. The first time can take a minute while the downloader starts.", style = MaterialTheme.typography.bodySmall) }
+                } else {
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                            Text(info!!.title, style = MaterialTheme.typography.titleMedium, maxLines = 3)
+                            Text(listOf(info!!.uploader, if (info!!.seconds > 0) Library.time(info!!.seconds * 1000L) else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        choices.forEach { (h, label, hint) ->
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = if (height == h) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth().selectable(height == h, onClick = { height = h }, role = Role.RadioButton),
+                            ) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(height == h, null)
+                                    Column(Modifier.padding(start = 12.dp)) {
+                                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                                        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                Text("Only download what you have the right to keep. This may break the site's terms.", style = MaterialTheme.typography.bodySmall,
+                Text("Only save what you have the right to keep. This may break the site's terms.", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -67,28 +113,47 @@ fun DownloadDialog(initialUrl: String, onDismiss: () -> Unit) {
                     busy = false
                 }
             }) { Text(if (busy) "Checking…" else "Check link") }
-            else Button(onClick = { Downloader.start(ctx, url, info!!.title, height); onDismiss() }) { Text("Download") }
+            else Button(onClick = { Downloader.start(ctx, url, info!!.title, height); onDismiss() }) { Text("Start download") }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(if (info == null) "Cancel" else "Back") } },
     )
 }
 
-/** Running and finished downloads, shown above the library. */
+/** One card per running, finished or failed download with a progress bar and its details. */
 @Composable
-fun DownloadList() {
+fun DownloadCards() {
     val tasks by Downloader.tasks.collectAsState()
     if (tasks.isEmpty()) return
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Downloading", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         tasks.forEach { t ->
-            val live = t.state == "Starting" || t.state == "Downloading"
-            Column {
-                Row(Modifier.fillMaxWidth()) {
-                    Text(t.title, Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-                    TextButton({ Downloader.cancel(t.id) }) { Text(if (live) "Cancel" else "Hide") }
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(when { t.state == "Failed" -> Icons.Rounded.Error; t.state == "Done" -> Icons.Rounded.CheckCircle
+                            t.kind.startsWith("Audio") -> Icons.Rounded.GraphicEq; else -> Icons.Rounded.Movie }, null,
+                            tint = if (t.state == "Failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(t.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
+                            Text(t.kind, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton({ Downloader.cancel(t.id) }) { Icon(Icons.Rounded.Close, if (t.live) "Cancel download" else "Dismiss") }
+                    }
+                    if (t.live) {
+                        if (t.state == "Downloading") LinearProgressIndicator(progress = { t.progress }, modifier = Modifier.fillMaxWidth().height(8.dp))
+                        else LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
+                    }
+                    val detail = when (t.state) {
+                        "Starting" -> "Getting ready…"
+                        "Downloading" -> listOf("${(t.progress * 100).toInt()}%", t.size.takeIf { it.isNotEmpty() }?.let { "of $it" }, t.speed.takeIf { it.isNotEmpty() },
+                            t.eta.takeIf { it > 0 }?.let { "${it}s left" }).filterNotNull().joinToString(" · ")
+                        "Merging" -> "Joining video and audio…"
+                        "Converting" -> "Converting…"
+                        "Done" -> "Saved. It is now in Downloaded."
+                        else -> "Failed: ${t.error}"
+                    }
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = if (t.state == "Failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (live) LinearProgressIndicator(progress = { t.progress }, modifier = Modifier.fillMaxWidth())
-                Text(if (live) "${(t.progress * 100).toInt()}%" + (if (t.eta > 0) " · ${t.eta}s left" else "") else t.state,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

@@ -21,6 +21,7 @@
         </activity>
         <activity android:name=".MenuActivity"/>
         <activity android:name=".OfflineActivity" android:launchMode="singleTop"/>
+        <activity android:name=".VideoPlayerActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:theme="@style/App"/>
         <activity android:name=".ExtensionsActivity"/>
         <activity android:name=".PageActivity"/>
         <activity android:name=".CustomizeActivity"/>

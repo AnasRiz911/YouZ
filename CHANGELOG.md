@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0 (2026-12-17)
+- Offline section redesigned: New download button, clear quality choices, a card per download with progress bar, size, speed, time left and status (merging, converting, saved, failed with reason)
+- Finished downloads appear in Downloaded straight away, with video thumbnails, length, size and a delete button
+- New video player (Material 3 Expressive): tap to show controls, double-tap to skip 10 s, play/pause, previous/next, seek bar, speed, fullscreen
+
 ## 1.13.1 (2026-12-17)
 - Fixed: YouTube's Share button did nothing; it now opens Android's share sheet
 - Links for other apps (mailto, tel, intent) now open in those apps; downloads open in a matching app

@@ -30,7 +30,10 @@ import kotlinx.coroutines.withContext
  */
 object Downloader {
     data class Info(val title: String, val uploader: String, val seconds: Int)
-    data class Task(val id: Long, val title: String, val progress: Float = 0f, val eta: Long = -1, val state: String = "Starting")
+    data class Task(val id: Long, val title: String, val kind: String = "", val progress: Float = 0f, val eta: Long = -1, val state: String = "Starting",
+        val size: String = "", val speed: String = "", val error: String = "") {
+        val live get() = state == "Starting" || state == "Downloading" || state == "Merging" || state == "Converting"
+    }
 
     val tasks = MutableStateFlow<List<Task>>(emptyList())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -72,7 +75,7 @@ object Downloader {
     fun start(ctx: Context, url: String, title: String, height: Int) {
         val app = ctx.applicationContext
         val id = next++
-        tasks.update { it + Task(id, title) }
+        tasks.update { it + Task(id, title, if (height == 0) "Audio (M4A)" else "Video up to ${height}p") }
         ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
         running[id] = scope.launch {
             try {
@@ -85,13 +88,24 @@ object Downloader {
                 } else {
                     req.addOption("-f", "bv*[height<=$height]+ba/b[height<=$height]/b"); req.addOption("--merge-output-format", "mp4")
                 }
-                YoutubeDL.getInstance().execute(req, "yz$id") { progress, eta, _ ->
-                    tasks.update { l -> l.map { if (it.id == id) it.copy(progress = progress.coerceAtLeast(0f) / 100f, eta = eta, state = "Downloading") else it } }
+                YoutubeDL.getInstance().execute(req, "yz$id") { progress, eta, line ->
+                    val size = Regex("""of\s+~?\s*([\d.]+\s?\w+)""").find(line)?.groupValues?.get(1).orEmpty()
+                    val speed = Regex("""at\s+([\d.]+\s?\w+/s)""").find(line)?.groupValues?.get(1).orEmpty()
+                    val stage = when {
+                        line.contains("[Merger]") -> "Merging"
+                        line.contains("[ExtractAudio]") || line.contains("[VideoConvertor]") || line.contains("[Fixup") -> "Converting"
+                        else -> "Downloading"
+                    }
+                    tasks.update { l -> l.map {
+                        if (it.id != id) it else if (stage == "Downloading") it.copy(progress = progress.coerceAtLeast(0f) / 100f, eta = eta, state = stage,
+                            size = size.ifEmpty { it.size }, speed = speed.ifEmpty { it.speed })
+                        else it.copy(state = stage, progress = 1f, speed = "")
+                    } }
                 }
                 tasks.update { l -> l.map { if (it.id == id) it.copy(progress = 1f, state = "Done") else it } }
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
-                tasks.update { l -> l.map { if (it.id == id) it.copy(state = "Failed: " + (t.message ?: t.javaClass.simpleName).lines().last { s -> s.isNotBlank() }.take(120)) else it } }
+                tasks.update { l -> l.map { if (it.id == id) it.copy(state = "Failed", error = (t.message ?: t.javaClass.simpleName).lines().last { s -> s.isNotBlank() }.take(160)) else it } }
             } finally { running.remove(id) }
         }
     }
@@ -102,8 +116,8 @@ object Downloader {
         tasks.update { l -> l.filter { it.id != id } }
     }
 
-    fun clearFinished() = tasks.update { l -> l.filter { it.state == "Starting" || it.state == "Downloading" } }
-    fun active() = tasks.value.any { it.state == "Starting" || it.state == "Downloading" }
+    fun clearFinished() = tasks.update { l -> l.filter { it.live } }
+    fun active() = tasks.value.any { it.live }
 }
 
 class DownloadService : Service() {
@@ -125,7 +139,7 @@ class DownloadService : Service() {
         }
         if (watcher == null) watcher = scope.launch {
             Downloader.tasks.collect { list ->
-                val live = list.filter { it.state == "Starting" || it.state == "Downloading" }
+                val live = list.filter { it.live }
                 if (live.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return@collect }
                 val avg = (live.map { it.progress }.average() * 100).toInt()
                 getSystemService(NotificationManager::class.java).notify(7, notification("${live.size} downloading · $avg%", avg))

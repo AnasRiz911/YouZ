@@ -107,7 +107,14 @@ class OfflineActivity : ComponentActivity() {
                             me.anasrizz.youz.ui2.OfflineLibrary(
                                 player, tab, { tab = it; refresh() }, items, needAccess,
                                 { access.launch(Library.permissions()) }, { picker.launch(arrayOf("audio/*", "video/*")) },
-                                { downloadUrl = MainActivity.pageUrl.takeIf { it.contains("youtu") }.orEmpty() },
+{ downloadUrl = MainActivity.pageUrl.takeIf { it.contains("youtu") }.orEmpty() },
+                                { list, index ->
+                                    player.controller?.pause()
+                                    startActivity(Intent(this@OfflineActivity, VideoPlayerActivity::class.java)
+                                        .putStringArrayListExtra("uris", ArrayList(list.map { it.uri.toString() }))
+                                        .putStringArrayListExtra("titles", ArrayList(list.map { it.title }))
+                                        .putExtra("index", index))
+                                },
                                 { item -> remove(item) }, androidx.compose.ui.Modifier.weight(1f))
                             if (player.loaded) me.anasrizz.youz.ui2.MiniPlayerBar(player, { expanded = true })
                         }
@@ -115,6 +122,13 @@ class OfflineActivity : ComponentActivity() {
                             expanded, enter = androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn(),
                             exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut()) {
                             me.anasrizz.youz.ui2.FullPlayer(player, { expanded = false })
+                        }
+                    }
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        var done = 0
+                        Downloader.tasks.collect { list ->
+                            val now = list.count { it.state == "Done" }
+                            if (now != done) { done = now; refresh(); tab = 0 }
                         }
                     }
                     downloadUrl?.let { me.anasrizz.youz.ui2.DownloadDialog(it) { downloadUrl = null; refresh() } }
@@ -133,8 +147,12 @@ class OfflineActivity : ComponentActivity() {
 
     private fun remove(item: Library.Item) {
         if (item.uri.scheme == "file") {
-            Sheet(this, item.title, "Delete this download from your phone?")
-                .button("Delete") { java.io.File(item.uri.path!!).delete(); refresh() }.button("Cancel").show()
+            Sheet(this, "Delete download?", "\"${item.title}\" will be removed from your phone. This cannot be undone.")
+                .button("Delete") {
+                    java.io.File(item.uri.path!!).delete()
+                    Downloader.tasks.value.filter { it.state == "Done" && it.title == item.title }.forEach { Downloader.cancel(it.id) }
+                    refresh()
+                }.button("Keep").show()
         } else if (item.uri.authority == "media") {
             Sheet(this, item.title, "Files found on this phone are managed by Android. Delete them in your Files app.").button("OK").show()
         } else {

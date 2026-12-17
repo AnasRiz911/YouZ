@@ -1,0 +1,165 @@
+package me.anasrizz.youz.ui2
+
+import android.view.ViewGroup
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
+import me.anasrizz.youz.Library
+
+private val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+/** YouTube-style video player: tap to show controls, double-tap sides to skip 10 seconds, speed, fullscreen, previous and next. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> Unit, onBars: (Boolean) -> Unit) {
+    var title by remember { mutableStateOf(player.mediaMetadata.title?.toString().orEmpty()) }
+    var playing by remember { mutableStateOf(player.isPlaying) }
+    var buffering by remember { mutableStateOf(false) }
+    var position by remember { mutableLongStateOf(0) }
+    var duration by remember { mutableLongStateOf(0) }
+    var speed by remember { mutableFloatStateOf(1f) }
+    var shown by remember { mutableStateOf(true) }
+    var seekFlash by remember { mutableStateOf("") }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    var hideAt by remember { mutableLongStateOf(System.currentTimeMillis() + 3500) }
+    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    var index by remember { mutableIntStateOf(player.currentMediaItemIndex) }
+
+    DisposableEffect(player) {
+        val l = object : Player.Listener {
+            override fun onEvents(p: Player, e: Player.Events) {
+                title = p.mediaMetadata.title?.toString().orEmpty(); playing = p.isPlaying
+                buffering = p.playbackState == Player.STATE_BUFFERING; duration = p.duration.coerceAtLeast(0)
+                index = p.currentMediaItemIndex
+                if (p.playbackState == Player.STATE_ENDED) shown = true
+            }
+        }
+        player.addListener(l)
+        onDispose { player.removeListener(l) }
+    }
+    LaunchedEffect(player) { while (true) { position = player.currentPosition; delay(250) } }
+    LaunchedEffect(shown, playing, hideAt, dragging) {
+        onBars(shown || !landscape)
+        if (shown && playing && dragging == null) { delay(maxOf(0, hideAt - System.currentTimeMillis())); if (System.currentTimeMillis() >= hideAt) shown = false }
+    }
+    LaunchedEffect(seekFlash) { if (seekFlash.isNotEmpty()) { delay(700); seekFlash = "" } }
+    fun poke() { shown = true; hideAt = System.currentTimeMillis() + 3500 }
+    fun skip(ms: Long) {
+        player.seekTo((player.currentPosition + ms).coerceIn(0, player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+        seekFlash = if (ms > 0) "+10 s" else "−10 s"; poke()
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView({ ctx ->
+            PlayerView(ctx).apply {
+                useController = false; this.player = player; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                layoutParams = ViewGroup.LayoutParams(-1, -1)
+            }
+        }, Modifier.fillMaxSize())
+        // Tap toggles controls; double-tap the left or right half to skip.
+        Box(Modifier.fillMaxSize().pointerInput(Unit) {
+            detectTapGestures(
+                onTap = { if (shown) shown = false else poke() },
+                onDoubleTap = { o -> skip(if (o.x < size.width / 2) -10_000 else 10_000) },
+            )
+        })
+        if (seekFlash.isNotEmpty()) Text(seekFlash, Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .6f), MaterialTheme.shapes.extraLarge)
+            .padding(horizontal = 20.dp, vertical = 10.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
+        if (buffering) LoadingIndicator(Modifier.align(Alignment.Center).size(56.dp))
+
+        AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.65f), Color.Transparent, Color.Transparent, Color.Black.copy(.75f))))) {
+                Row(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
+                    Text(title, Modifier.weight(1f).padding(horizontal = 4.dp), color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                    FilledTonalButton({
+                        player.setPlaybackSpeed(speeds[(speeds.indexOf(speed).let { if (it < 0) 2 else it } + 1) % speeds.size].also { speed = it }); poke()
+                    }) { Text(if (speed == 1f) "1×" else "${speed}×") }
+                }
+                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalIconButton({ player.seekToPreviousMediaItem(); poke() }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
+                        enabled = player.hasPreviousMediaItem()) { Icon(Icons.Rounded.SkipPrevious, "Previous video", Modifier.size(30.dp)) }
+                    FilledTonalIconButton({ skip(-10_000) }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Replay10, "Back 10 seconds", Modifier.size(30.dp)) }
+                    FilledIconButton({ if (player.isPlaying) player.pause() else player.play(); poke() }, Modifier.size(80.dp), shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)) {
+                        Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play", Modifier.size(44.dp))
+                    }
+                    FilledTonalIconButton({ skip(10_000) }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Forward10, "Forward 10 seconds", Modifier.size(30.dp)) }
+                    FilledTonalIconButton({ player.seekToNextMediaItem(); poke() }, Modifier.size(56.dp), shapes = IconButtonDefaults.shapes(),
+                        enabled = player.hasNextMediaItem()) { Icon(Icons.Rounded.SkipNext, "Next video", Modifier.size(30.dp)) }
+                }
+                Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    val fraction = dragging ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                    Slider(fraction, { dragging = it; poke() },
+                        onValueChangeFinished = { dragging?.let { f -> if (duration > 0) player.seekTo((duration * f).toLong()) }; dragging = null },
+                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = Color.White.copy(alpha = .3f)))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${Library.time((fraction * duration).toLong())} / ${Library.time(duration)}", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                        Spacer(Modifier.weight(1f))
+                        IconButton({ onFullscreen(!landscape) }) { Icon(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (landscape) "Exit fullscreen" else "Fullscreen", tint = Color.White) }
+                    }
+                }
+            }
+        }
+    }
+}
