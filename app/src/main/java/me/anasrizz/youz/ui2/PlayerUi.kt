@@ -197,7 +197,7 @@ fun FullPlayer(state: PlayerState, onClose: () -> Unit, modifier: Modifier = Mod
                     Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(32.dp))
                 }
                 FilledTonalIconButton({ state.controller?.run { repeatMode = if (repeatMode == Player.REPEAT_MODE_OFF) Player.REPEAT_MODE_ALL else if (repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF } },
-                    Modifier.size(52.dp), shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(52.dp), shapes = IconButtonDefaults.shapes(),
                     colors = if (state.repeat != Player.REPEAT_MODE_OFF) IconButtonDefaults.filledIconButtonColors(scheme.primary, scheme.onPrimary) else IconButtonDefaults.filledTonalIconButtonColors()) {
                     Icon(if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repeat")
                 }
