@@ -10,6 +10,7 @@ import android.os.PowerManager
 
 class WebAudioService : Service() {
     private var lock: PowerManager.WakeLock? = null
+    private var wifi: android.net.wifi.WifiManager.WifiLock? = null
     private lateinit var session: MediaSession
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -52,10 +53,14 @@ class WebAudioService : Service() {
         if (playing && lock?.isHeld != true) lock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "youz:audio").apply { acquire(6 * 3600_000L) }
         else if (!playing) release()
-        return START_NOT_STICKY
+        // Wi-Fi would otherwise sleep with the screen off and stop the stream.
+        if (playing && wifi?.isHeld != true) wifi = (applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager)
+            .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "youz:wifi").apply { setReferenceCounted(false); acquire() }
+        return START_STICKY
     }
 
-    private fun release() { lock?.takeIf { it.isHeld }?.release() }
-    override fun onTaskRemoved(root: Intent?) = stopSelf()
+    private fun release() { lock?.takeIf { it.isHeld }?.release(); wifi?.takeIf { it.isHeld }?.release() }
+    // Swiping YouZ out of recents must not end playback that is still going.
+    override fun onTaskRemoved(root: Intent?) { if (!MainActivity.playing) stopSelf() }
     override fun onDestroy() { release(); session.release() }
 }

@@ -5,6 +5,8 @@
 - Storage bar at the top: YouZ downloads, other files and free space
 - Playlists: create, rename, delete (with a confirmation), add or remove items, play all; download a whole YouTube playlist and it becomes a playlist
 - Edit mode in every list: select several items, delete with a prompt, add to a playlist, rename YouZ downloads
+- Background play: YouTube audio keeps playing after you swipe YouZ from recents, holds Wi-Fi awake, and restarts if stopped
+- New Menu > Keep playing in the background checks battery optimisation, notifications, battery saver, Data Saver, app standby, Pause app activity if unused, Don't keep activities, and phone-maker autostart limits, with a button to fix each
 - Android asks you to confirm before deleting files that were not downloaded by YouZ
 
 ## 1.14.1 (2026-12-17)

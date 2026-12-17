@@ -111,6 +111,7 @@ class OfflineModel {
     var youzBytes by androidx.compose.runtime.mutableLongStateOf(0)
     var totalBytes by androidx.compose.runtime.mutableLongStateOf(1)
     var freeBytes by androidx.compose.runtime.mutableLongStateOf(0)
+    var bgIssues by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 internal fun bytes(n: Long): String = when {
@@ -190,6 +191,12 @@ fun OfflineScreen(
                     Icon(Icons.Rounded.WifiOff, null, Modifier.size(16.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("  Everything here plays without internet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+            }
+        }
+        if (m.bgIssues > 0) item {
+            Surface(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable { ctx.startActivity(android.content.Intent(ctx, me.anasrizz.youz.BackgroundActivity::class.java)) },
+                shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.errorContainer.copy(alpha = .4f)) {
+                Text("${m.bgIssues} phone setting${if (m.bgIssues == 1) "" else "s"} may stop playback when the screen is off. Tap to fix.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
         item { StorageBar(m) }

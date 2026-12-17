@@ -184,6 +184,7 @@ class OfflineActivity : ComponentActivity() {
         val mine = Downloader.files(this)
         model.items = (Library.scan(this) + extra + mine).distinctBy { it.id }
         model.playlists = Playlists.all(this)
+        model.bgIssues = BackgroundHealth.problems(this)
         model.needAccess = !Library.allowed(this)
         model.youzBytes = mine.sumOf { java.io.File(it.uri.path!!).length() }
         runCatching {

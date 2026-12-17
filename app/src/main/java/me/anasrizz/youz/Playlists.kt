@@ -7,9 +7,16 @@ import org.json.JSONArray
 object Playlists {
     private fun prefs(c: Context) = c.getSharedPreferences("playlists", Context.MODE_PRIVATE)
 
-    fun all(c: Context): Map<String, List<String>> = prefs(c).all.mapNotNull { (k, v) ->
-        (v as? String)?.let { raw -> k to runCatching { JSONArray(raw).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList()) }
-    }.sortedBy { it.first.lowercase() }.toMap(LinkedHashMap())
+    fun all(c: Context): Map<String, List<String>> {
+        val out = mutableListOf<Pair<String, List<String>>>()
+        for ((key, value) in prefs(c).all) {
+            val raw = value as? String ?: continue
+            val list = runCatching { val arr = JSONArray(raw); List(arr.length()) { arr.getString(it) } }.getOrDefault(emptyList())
+            out.add(key to list)
+        }
+        val sorted = out.sortedBy { entry -> entry.first.lowercase() }
+        return LinkedHashMap<String, List<String>>().also { map -> sorted.forEach { map[it.first] = it.second } }
+    }
 
     private fun put(c: Context, name: String, uris: List<String>) = prefs(c).edit().putString(name, JSONArray(uris).toString()).apply()
 

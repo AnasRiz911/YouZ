@@ -31,6 +31,9 @@ class MenuActivity : ComponentActivity() {
         title("Extensions")
         button("Manage extensions") { startActivity(Intent(this, ExtensionsActivity::class.java)) }
 
+        title("Background play")
+        button(if (BackgroundHealth.problems(this) == 0) "Keep playing in the background · all set" else "Keep playing in the background · ${BackgroundHealth.problems(this)} to fix") { startActivity(Intent(this, BackgroundActivity::class.java)) }
+
         title("Offline")
         button("Download a video or audio") { startActivity(Intent(this, OfflineActivity::class.java).putExtra("download", true)) }
         button("Offline MP3 player") { startActivity(Intent(this, OfflineActivity::class.java)) }
