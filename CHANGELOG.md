@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.1 (2026-12-18)
+- Fixed the dock breaking on low-resolution and narrow screens: sizes now scale with the screen, the selected pill no longer clips and labels shorten instead of overflowing
+
 ## 1.16.0 (2026-12-18)
 - Links to sites outside YouTube now ask first: open in your browser, preview in a small window with a Back button, or cancel. They can no longer take over the main screen
 - The dock and mini player step aside while YouTube's three-dot menu, settings or comments sheet is open, so the options are no longer hidden

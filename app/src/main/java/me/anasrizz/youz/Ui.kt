@@ -121,10 +121,16 @@ object Ui {
 
     private fun fill(activity: Activity, bar: LinearLayout, current: String) = bar.run {
         removeAllViews()
-        background = round(CARD, 96f)
+        // Sizes are in dp so the bar fits low-resolution and narrow screens too.
+        val d = activity.resources.displayMetrics.density
+        fun dp(v: Float) = (v * d).toInt()
+        background = round(CARD, dp(32f).toFloat())
         elevation = 24f
-        setPadding(8, 20, 8, 16)
-        if (layoutParams == null) layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(24, 8, 24, 16) }
+        setPadding(dp(6f), dp(10f), dp(6f), dp(8f))
+        if (layoutParams == null) layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(12f), dp(4f), dp(12f), dp(8f)) }
+        val count = Config.dock(activity).size.coerceAtLeast(1)
+        val itemWidth = (activity.resources.displayMetrics.widthPixels - dp(24f) - dp(12f)) / count
+        val pillWidth = minOf(dp(56f), itemWidth - dp(4f))
         fun go(target: Class<*>, url: String? = null) {
             activity.startActivity(Intent(activity, target).putExtra("url", url)
                 .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
@@ -146,10 +152,10 @@ object Ui {
                 gravity = Gravity.CENTER
                 tag = label
                 contentDescription = label
-                addView(ImageView(activity).apply { setImageResource(icon); setPadding(0, 12, 0, 12) },
-                    LinearLayout.LayoutParams(160, 84))
+                addView(ImageView(activity).apply { setImageResource(icon); setPadding(dp(0f), dp(6f), dp(0f), dp(6f)) },
+                    LinearLayout.LayoutParams(pillWidth, dp(32f)))
                 addView(TextView(activity).apply {
-                    text = label; textSize = 12f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 0); maxLines = 1
+                    text = label; textSize = 11f; gravity = Gravity.CENTER; setPadding(0, dp(2f), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                     if (!Config.labels(activity)) visibility = android.view.View.GONE
                 })
                 setOnClickListener { run() }
@@ -162,7 +168,7 @@ object Ui {
         for (i in 0 until dock.childCount) (dock.getChildAt(i) as LinearLayout).run {
             val on = tag == current
             val icon = getChildAt(0) as ImageView
-            icon.background = if (on) round(ACCENT, 100f) else null
+            icon.background = if (on) round(ACCENT, 100f * icon.resources.displayMetrics.density / 2f) else null
             icon.setColorFilter(if (on) ON_ACCENT else Color.LTGRAY)
             (getChildAt(1) as TextView).setTextColor(if (on) ACCENT else Color.LTGRAY)
         }
