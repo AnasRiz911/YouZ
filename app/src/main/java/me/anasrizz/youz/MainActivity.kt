@@ -25,6 +25,8 @@ import org.mozilla.geckoview.*
 
 class MainActivity : ComponentActivity() {
     companion object {
+        /** Sites YouTube itself needs; anything else asks first. */
+        val TRUSTED = listOf("youtube.com", "youtu.be", "youtube-nocookie.com", "google.com", "gstatic.com", "googleusercontent.com", "googlevideo.com", "ytimg.com", "ggpht.com", "googleapis.com")
         private var instance: GeckoRuntime? = null
         fun runtime(context: android.content.Context) =
             instance ?: GeckoRuntime.create(context.applicationContext).also { instance = it }
@@ -58,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var session: GeckoSession
     private var canGoBack = false
     private var fullScreen = false
+    private var sheetOpen = false
     private var tallVideo = false
 
     // Fullscreen follows the video's shape; the sensor picks which way up.
@@ -132,6 +135,12 @@ class MainActivity : ComponentActivity() {
             // Links for other apps (mailto:, tel:, intent:, market:) open in that app instead of failing.
             override fun onLoadRequest(s: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<org.mozilla.geckoview.AllowOrDeny>? {
                 val scheme = request.uri.substringBefore(':').lowercase()
+                if (scheme == "http" || scheme == "https") {
+                    val host = runCatching { android.net.Uri.parse(request.uri).host.orEmpty().lowercase() }.getOrDefault("")
+                    if (host.isEmpty() || TRUSTED.any { host == it || host.endsWith(".$it") }) return null
+                    askExternal(request.uri, host)
+                    return GeckoResult.fromValue(org.mozilla.geckoview.AllowOrDeny.DENY)
+                }
                 if (scheme in setOf("http", "https", "about", "data", "blob", "file", "resource", "moz-extension", "javascript", "view-source")) return null
                 runCatching {
                     val target = if (scheme == "intent") Intent.parseUri(request.uri, Intent.URI_INTENT_SCHEME).apply { selector = null; component = null }
@@ -168,7 +177,7 @@ class MainActivity : ComponentActivity() {
             override fun onFullScreen(s: GeckoSession, on: Boolean) {
                 fullScreen = on
                 orient()
-                floating.visibility = if (on) View.GONE else View.VISIBLE
+                floating.visibility = if (on || sheetOpen) View.GONE else View.VISIBLE
                 root.fitsSystemWindows = !on
                 if (on) root.setPadding(0, 0, 0, 0) else root.requestApplyInsets()
                 if (Build.VERSION.SDK_INT >= 30) window.insetsController?.run {
@@ -210,6 +219,11 @@ class MainActivity : ComponentActivity() {
         ext.ensureBuiltIn("resource://android/assets/youz/", "controls@youz.anasrizz.me").accept { e ->
             e?.setMessageDelegate(object : WebExtension.MessageDelegate {
                 override fun onMessage(app: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any> {
+                    if (message is JSONObject && message.has("sheet")) {
+                        val open = message.optBoolean("sheet")
+                        runOnUiThread { sheetOpen = open; floating.visibility = if (open || fullScreen) View.GONE else View.VISIBLE }
+                        return GeckoResult.fromValue("{}")
+                    }
                     val p = getSharedPreferences("youz", MODE_PRIVATE)
                     return GeckoResult.fromValue(JSONObject(p.all as Map<*, *>).toString())
                 }
@@ -227,6 +241,15 @@ class MainActivity : ComponentActivity() {
         }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         Updates.schedule(this)
+    }
+
+    // Pages outside YouTube never take over the app: choose a browser or a small preview with a back button.
+    private fun askExternal(url: String, host: String) {
+        Sheet(this, "Open outside YouTube?", host + "\n\nThis link leads to another website. It will not open inside YouZ's main screen.").apply {
+            button("Open in browser") { runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
+            button("Preview here") { startActivity(Intent(this@MainActivity, PreviewActivity::class.java).putExtra("url", url)) }
+            button("Cancel")
+        }.show()
     }
 
     override fun onNewIntent(intent: Intent) {

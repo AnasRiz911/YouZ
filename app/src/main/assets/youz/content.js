@@ -37,6 +37,17 @@ if (location.hostname === "m.youtube.com" && !/(^|&)f6=/.test(pref)) {
   if (/(^|&|=)f6=400/.test(document.cookie)) location.reload();
 }
 window.addEventListener("focus", load);
+// Tell the app when YouTube opens a bottom sheet (the three-dot menu, settings, comments) so the floating dock can step aside.
+let sheetOpen = false;
+const SHEETS = ".ytContextualSheetLayoutHost, ytm-bottom-sheet-renderer, ytm-menu-popup-renderer, c3-dialog, .bottom-sheet-container, ytm-engagement-panel-section-list-renderer, ytm-comments-sheet-renderer, ytm-sheet-view-model";
+setInterval(() => {
+  let open = false;
+  for (const el of document.querySelectorAll(SHEETS)) {
+    const r = el.getBoundingClientRect();
+    if (r.height > 60 && r.width > 120 && r.bottom > 0 && getComputedStyle(el).visibility !== "hidden") { open = true; break; }
+  }
+  if (open !== sheetOpen) { sheetOpen = open; browser.runtime.sendMessage({ sheet: open }).catch(() => {}); }
+}, 250);
 setInterval(() => {
   document.documentElement.classList.toggle("yz-home", location.pathname === "/");
   for (const el of document.querySelectorAll("ytm-mobile-topbar-renderer a, ytm-mobile-topbar-renderer button"))

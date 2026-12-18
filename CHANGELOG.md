@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0 (2026-12-18)
+- Links to sites outside YouTube now ask first: open in your browser, preview in a small window with a Back button, or cancel. They can no longer take over the main screen
+- The dock and mini player step aside while YouTube's three-dot menu, settings or comments sheet is open, so the options are no longer hidden
+- Fixed the watch page hiding the title and description while a video plays (the spacer for the dock changed YouTube's layout)
+- New logo: a play button with a Z, on the app icon, splash and README; the page header now shows the YouZ wordmark instead of YZ
+
 ## 1.15.1 (2026-12-17)
 - Share now offers Share link or Download to YouZ (YouTube's Share button, the dock and the menu). Download opens with the video already checked and the quality choices showing, and saves into the app's Downloaded list
 

@@ -21,6 +21,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".MenuActivity"/>
+        <activity android:name=".PreviewActivity" android:exported="false"/>
         <activity android:name=".BackgroundActivity" android:exported="false"/>
         <activity android:name=".OfflineActivity" android:launchMode="singleTop"/>
         <activity android:name=".VideoPlayerActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:theme="@style/App"/>

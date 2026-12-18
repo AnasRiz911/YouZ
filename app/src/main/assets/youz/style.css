@@ -1,7 +1,7 @@
 /* Layout and controls stay YouTube's own; only branding changes. */
-/* YouZ logo in place of the YouTube logo */
+/* YouZ wordmark in place of the YouTube logo */
 ytm-mobile-topbar-renderer ytm-home-logo, .mobile-topbar-header-content ytm-logo, ytm-mobile-topbar-renderer #home-icon {
-  width:40px!important; margin-left:12px!important; height:40px!important; background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTA4IDEwOCI+PHJlY3Qgd2lkdGg9IjEwOCIgaGVpZ2h0PSIxMDgiIHJ4PSIyNCIgZmlsbD0iIzE0MTMxOCIvPjxnIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBzdHJva2U9IiNmZmYiIGQ9Ik0zMCwzOEw0MSw1NEw1MiwzOE00MSw1NFY3MCIvPjxwYXRoIHN0cm9rZT0iI0JEQjlDNiIgZD0iTTU5LDM4SDc4TDU5LDcwSDc4Ii8+PC9nPjwvc3ZnPgo=") center/contain no-repeat!important; }
+  width:96px!important; margin-left:12px!important; height:40px!important; background:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI0MCIgdmlld0JveD0iMCAwIDk2IDQwIj48cGF0aCBkPSJNNyw4TDcsMzJMMjYsMjBaIiBmaWxsPSIjRkZCNEFCIiBzdHJva2U9IiNGRkI0QUIiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xMS41LDE1SDE3TDExLjUsMjVIMTciIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE0MTMxOCIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48dGV4dCB4PSIzMyIgeT0iMjgiIGZvbnQtZmFtaWx5PSJSb2JvdG8sQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjcwMCIgZm9udC1zaXplPSIyMiIgZmlsbD0iI2ZmZiI+WW91PHRzcGFuIGZpbGw9IiNGRkI0QUIiPlo8L3RzcGFuPjwvdGV4dD48L3N2Zz4=") left center/contain no-repeat!important; }
 ytm-home-logo > *, ytm-logo > *, ytm-mobile-topbar-renderer #home-icon > * { opacity:0!important; }
 /* The YouZ dock replaces YouTube's bottom bar. */
 ytm-pivot-bar-renderer { display:none!important; }
@@ -12,4 +12,4 @@ ytm-menu-renderer, .ytContextualSheetLayoutHost, c3-dialog { border-radius:28px!
 
 /* YouZ draws its own floating dock, so YouTube's bottom bar is hidden and the page keeps room for the dock. */
 ytm-pivot-bar-renderer, .pivot-bar-renderer, ytm-pivot-bar-item-renderer { display: none !important; }
-body, ytm-app { padding-bottom: 96px !important; }
+body::after { content:""; display:block; height:96px; }
