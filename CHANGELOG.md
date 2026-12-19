@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.2 (2026-12-19)
+- New logo and app icon: a bold Z tile with a play badge, also used on the splash screen. Includes a themed (monochrome) icon for Android 13+.
+
 ## 1.16.1 (2026-12-18)
 - Fixed the dock breaking on low-resolution and narrow screens: sizes now scale with the screen, the selected pill no longer clips and labels shorten instead of overflowing
 
