@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.3 (2026-12-20)
+- Much faster downloads from Share: the downloader starts in the background when the app opens or Share is tapped, the daily yt-dlp update no longer blocks a check, quality choices appear at once while the title loads, the link is read only once (the download reuses those details), and files download in 4 parallel parts.
+
 ## 1.16.2 (2026-12-19)
 - New logo and app icon: a bold Z tile with a play badge, also used on the splash screen. Includes a themed (monochrome) icon for Android 13+.
 

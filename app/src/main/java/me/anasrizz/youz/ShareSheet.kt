@@ -6,6 +6,7 @@ import android.content.Intent
 /** What happens when Share is tapped: send the link, or save the video or audio to this phone. */
 object ShareSheet {
     fun show(activity: Activity, url: String, title: String? = null) {
+        Downloader.warmUp(activity)
         val link = url.ifBlank { "https://m.youtube.com" }
         val canSave = link.contains("youtu") || link.startsWith("http")
         Sheet(activity, "Share", title?.takeIf { it.isNotBlank() } ?: link).apply {

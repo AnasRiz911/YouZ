@@ -68,10 +68,11 @@ fun DownloadDialog(initialUrl: String, autoCheck: Boolean = false, onDismiss: ()
     // Opened from Share: read the link straight away so the quality choices are already showing.
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (autoCheck && url.isNotEmpty() && info == null) {
-            busy = true
-            runCatching { if (playlistOnly) Downloader.Info("Playlist", "", 0) else Downloader.info(ctx, url) }.onSuccess { info = it }
+            // The choices show at once; the title fills in a moment later.
+            info = Downloader.Info("Reading title…", "", 0)
+            if (!playlistOnly) runCatching { Downloader.info(ctx, url) }.onSuccess { info = it }
                 .onFailure { error = (it.message ?: "Could not read that link").lines().last { s -> s.isNotBlank() }.take(160) }
-            busy = false
+            else info = Downloader.Info("Playlist", "", 0)
         }
     }
     AlertDialog(
@@ -134,7 +135,7 @@ fun DownloadDialog(initialUrl: String, autoCheck: Boolean = false, onDismiss: ()
                     busy = false
                 }
             }) { Text(if (busy) "Checking…" else "Check link") }
-            else Button(onClick = { Downloader.start(ctx, url, info!!.title, height, wholePlaylist || playlistOnly); onDismiss() }) { Text("Start download") }
+            else Button(onClick = { Downloader.start(ctx, url, info!!.title.takeIf { it != "Reading title…" } ?: "", height, wholePlaylist || playlistOnly); onDismiss() }) { Text("Start download") }
         },
         dismissButton = { TextButton(onDismiss) { Text(if (info == null) "Cancel" else "Back") } },
     )

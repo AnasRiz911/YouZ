@@ -49,39 +49,71 @@ object Downloader {
         .filter { it.isFile && it.extension.lowercase() in setOf("mp4", "mkv", "webm", "m4a", "mp3", "opus", "ogg", "aac", "wav", "flac") }
         .map { Library.Item(android.net.Uri.fromFile(it), it.nameWithoutExtension, "", 0, it.extension.lowercase() in setOf("mp4", "mkv", "webm"), true) }.toList()
 
-    @Synchronized private fun prepare(ctx: Context) {
+    private val engine = java.util.concurrent.locks.ReentrantLock()
+    /** Details already read for a link, so the download can skip reading the page a second time. */
+    private class Cached(val file: File, val time: Long)
+    private val cached = java.util.concurrent.ConcurrentHashMap<String, Cached>()
+
+    private fun prepare(ctx: Context) {
         if (ready) return
-        YoutubeDL.getInstance().init(ctx.applicationContext)
-        FFmpeg.getInstance().init(ctx.applicationContext)
-        ready = true
+        engine.lock()
+        try {
+            if (ready) return
+            YoutubeDL.getInstance().init(ctx.applicationContext)
+            FFmpeg.getInstance().init(ctx.applicationContext)
+            ready = true
+        } finally { engine.unlock() }
     }
 
-    /** Looks the link up without downloading it. */
+    /**
+     * Starts the downloader in the background as soon as the app opens or Share is tapped, and updates yt-dlp at most
+     * once a day, so nothing waits for either when a link is checked or a download starts.
+     */
+    fun warmUp(ctx: Context) {
+        val app = ctx.applicationContext
+        scope.launch {
+            runCatching { prepare(app) }
+            val prefs = app.getSharedPreferences("downloader", Context.MODE_PRIVATE)
+            if (System.currentTimeMillis() - prefs.getLong("updated", 0L) < 24 * 3600_000L || updated) return@launch
+            updated = true
+            engine.lock()
+            try {
+                runCatching { YoutubeDL.getInstance().updateYoutubeDL(app, YoutubeDL.UpdateChannel.STABLE) }
+                    .onSuccess { prefs.edit().putLong("updated", System.currentTimeMillis()).apply() }
+            } finally { engine.unlock() }
+        }
+    }
+
+    /** Looks the link up without downloading it. The result is kept so the download itself starts faster. */
     suspend fun info(ctx: Context, url: String): Info = withContext(Dispatchers.IO) {
         prepare(ctx)
-        refresh(ctx)
-        val i = YoutubeDL.getInstance().getInfo(url)
-        Info(i.title ?: url, i.uploader ?: "", i.duration)
-    }
-
-    /** yt-dlp breaks when sites change, so it is updated once per launch. */
-    @Synchronized private fun refresh(ctx: Context) {
-        if (updated) return
-        updated = true
-        runCatching { YoutubeDL.getInstance().updateYoutubeDL(ctx.applicationContext, YoutubeDL.UpdateChannel.STABLE) }
+        // Only waits if the daily update is running right now.
+        engine.lock(); engine.unlock()
+        val req = YoutubeDLRequest(url)
+        req.addOption("--dump-single-json"); req.addOption("--no-playlist"); req.addOption("--skip-download")
+        req.addOption("--no-warnings"); req.addOption("--socket-timeout", "15")
+        val out = YoutubeDL.getInstance().execute(req).out
+        val json = org.json.JSONObject(out.substring(out.indexOf('{')))
+        val file = File(ctx.cacheDir, "info-" + url.hashCode().toUInt() + ".json").also { it.writeText(json.toString()) }
+        cached[url] = Cached(file, System.currentTimeMillis())
+        Info(json.optString("title", url), json.optString("uploader", ""), json.optInt("duration", 0))
     }
 
     /** [height]: 0 = audio as M4A, -1 = audio as MP3, otherwise the video height limit. */
     fun start(ctx: Context, url: String, title: String, height: Int, playlist: Boolean = false) {
         val app = ctx.applicationContext
         val id = next++
-        tasks.update { it + Task(id, if (playlist) "Playlist: $title" else title, when { height == 0 -> "Audio (M4A)"; height < 0 -> "Audio (MP3)"; else -> "Video up to ${height}p" }) }
+        tasks.update { it + Task(id, if (playlist) "Playlist: $title" else title.ifBlank { url }, when { height == 0 -> "Audio (M4A)"; height < 0 -> "Audio (MP3)"; else -> "Video up to ${height}p" }) }
         ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
         running[id] = scope.launch {
             try {
                 prepare(app)
-                val req = YoutubeDLRequest(url)
                 val started = System.currentTimeMillis()
+                engine.lock(); engine.unlock()
+                val saved = if (playlist) null else cached[url]?.takeIf { it.file.exists() && System.currentTimeMillis() - it.time < 3 * 3600_000L }
+                fun request(useSaved: Boolean): YoutubeDLRequest {
+                val req = if (useSaved) YoutubeDLRequest(emptyList()).also { it.addOption("--load-info-json", saved!!.file.absolutePath) } else YoutubeDLRequest(url)
+                req.addOption("-N", "4")
                 req.addOption("-o", dir(app).absolutePath + if (playlist) "/%(playlist_title|Playlist)s/%(playlist_index)02d - %(title).120B.%(ext)s" else "/%(title).120B.%(ext)s")
                 req.addOption("--no-mtime"); req.addOption(if (playlist) "--yes-playlist" else "--no-playlist"); req.addOption("--embed-metadata")
                 if (height <= 0) {
@@ -92,7 +124,10 @@ object Downloader {
                 } else {
                     req.addOption("-f", "bv*[height<=$height]+ba/b[height<=$height]/b"); req.addOption("--merge-output-format", "mp4")
                 }
-                YoutubeDL.getInstance().execute(req, "yz$id") { progress, eta, line ->
+                return req
+                }
+                val onLine: (Float, Long, String) -> Unit = { progress, eta, line ->
+                    Regex("""Destination:\s+.*/([^/]+)\.\w+$""").find(line)?.let { m -> tasks.update { l -> l.map { if (it.id == id && (it.title.startsWith("http") || it.title.isEmpty())) it.copy(title = m.groupValues[1]) else it } } }
                     val size = Regex("""of\s+~?\s*([\d.]+\s?\w+)""").find(line)?.groupValues?.get(1).orEmpty()
                     val speed = Regex("""at\s+([\d.]+\s?\w+/s)""").find(line)?.groupValues?.get(1).orEmpty()
                     Regex("""Downloading item (\d+) of (\d+)""").find(line)?.let { m ->
@@ -109,6 +144,9 @@ object Downloader {
                         else it.copy(state = stage, progress = 1f, speed = "")
                     } }
                 }
+                // If the saved details have gone stale, fall back to reading the page again.
+                try { YoutubeDL.getInstance().execute(request(saved != null), "yz$id", onLine) }
+                catch (e: Exception) { if (saved == null || e is kotlinx.coroutines.CancellationException || !running.containsKey(id)) throw e; YoutubeDL.getInstance().execute(request(false), "yz$id", onLine) }
                 if (playlist) {
                     // Everything this download saved into its own folder becomes a playlist.
                     val made = files(app).filter { java.io.File(it.uri.path!!).lastModified() >= started - 5000 && java.io.File(it.uri.path!!).parentFile != dir(app) }
