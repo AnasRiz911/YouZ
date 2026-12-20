@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,7 +132,7 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
             )
         }.pointerInput(Unit) {
             // Swipe up or down: left half brightness, right half volume.
-            androidx.compose.foundation.gestures.detectVerticalDragGestures { change, dy ->
+            detectVerticalDragGestures { change, dy ->
                 if (change.position.x < size.width / 2) {
                     val lp = act.window.attributes
                     val cur = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
