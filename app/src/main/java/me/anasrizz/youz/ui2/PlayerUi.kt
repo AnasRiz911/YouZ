@@ -81,21 +81,15 @@ fun MiniPlayerBar(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = M
     val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .2f)
     Surface(
         onClick = onOpen, modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(32.dp),
         shadowElevation = 8.dp, tonalElevation = 4.dp,
     ) {
-        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(52.dp)) {
-                    val w = 3.dp.toPx(); val r = (size.minDimension - w) / 2
-                    drawCircle(track, r, style = Stroke(w))
-                    drawArc(ring, -90f, 360f * progress, false, style = Stroke(w, cap = StrokeCap.Round))
-                }
-                Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
-                    val art = state.art
-                    if (art != null) Image(art, null, Modifier.size(44.dp), contentScale = ContentScale.Crop)
-                    else Icon(Icons.Rounded.MusicNote, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        Column(Modifier.padding(horizontal = 8.dp).padding(top = 8.dp, bottom = 2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+                val art = state.art
+                if (art != null) Image(art, null, Modifier.size(52.dp), contentScale = ContentScale.Crop)
+                else Icon(Icons.Rounded.MusicNote, null, Modifier.size(24.dp), MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -116,6 +110,8 @@ fun MiniPlayerBar(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = M
             FilledTonalIconButton(onClick = { state.controller?.seekToNext() }, modifier = Modifier.size(44.dp), shapes = IconButtonDefaults.shapes()) {
                 Icon(Icons.Rounded.SkipNext, "Next")
             }
+        }
+        WavySeek(progress, state.playing, { f -> state.controller?.run { if (duration > 0) seekTo((duration * f).toLong()) } }, Modifier.fillMaxWidth().padding(horizontal = 6.dp), height = 22.dp)
         }
     }
 }
@@ -168,12 +164,8 @@ fun FullPlayer(state: PlayerState, onClose: () -> Unit, modifier: Modifier = Mod
                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Text(state.artist, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1)
             Spacer(Modifier.height(16.dp))
-            Slider(
-                value = fraction, onValueChange = { dragging = it },
-                onValueChangeFinished = { dragging?.let { f -> state.controller?.run { if (duration > 0) seekTo((duration * f).toLong()) } }; dragging = null },
-                colors = SliderDefaults.colors(activeTrackColor = scheme.primary, thumbColor = scheme.primary,
-                    inactiveTrackColor = scheme.onSurfaceVariant.copy(alpha = .25f)),
-            )
+            WavySeek(fraction, state.playing, { f -> state.controller?.run { if (duration > 0) seekTo((duration * f).toLong()) } },
+                Modifier.fillMaxWidth(), onDrag = { dragging = it })
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 Text(Library.time((fraction * state.duration).toLong()), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))

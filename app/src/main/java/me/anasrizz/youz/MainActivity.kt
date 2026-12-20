@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.SeekBar
 import android.net.Uri
 import android.app.PictureInPictureParams
 import android.content.res.ColorStateList
@@ -199,7 +200,12 @@ class MainActivity : ComponentActivity() {
             private fun update() {
                 runCatching { startForegroundService(Intent(applicationContext, WebAudioService::class.java)) }
             }
-            override fun onPlay(s: GeckoSession, m: MediaSession) { media = m; playing = true; update() }
+            override fun onPlay(s: GeckoSession, m: MediaSession) {
+                media = m; playing = true; update()
+                // Offline audio is already playing: hold YouTube and ask, instead of playing both at once.
+                val audio = Mp3Service.audioPlayer
+                if (audio != null && audio.isPlaying && !Mp3Service.both && !asking) askWhichToPlay(m, audio)
+            }
             override fun onPause(s: GeckoSession, m: MediaSession) { playing = false; update() }
             override fun onMetadata(s: GeckoSession, m: MediaSession, data: MediaSession.Metadata) {
                 title = data.title ?: "YouZ"
@@ -267,6 +273,33 @@ class MainActivity : ComponentActivity() {
     }
 
     // Keep watching in a small window when leaving a fullscreen video.
+    private var asking = false
+
+    /** One quick choice when YouTube starts while offline audio is playing. */
+    private fun askWhichToPlay(m: MediaSession, audio: androidx.media3.common.Player) {
+        asking = true
+        m.pause()
+        val name = audio.mediaMetadata.title?.toString().orEmpty().ifBlank { "Offline audio" }
+        val sheet = Sheet(this, "Audio is playing", name, false)
+        val volume = SeekBar(this).apply { max = 100; progress = (audio.volume * 100).toInt().coerceAtLeast(10); visibility = android.view.View.GONE
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(b: SeekBar?, p: Int, user: Boolean) { audio.volume = (p / 100f).coerceIn(0.05f, 1f) }
+                override fun onStartTrackingTouch(b: SeekBar?) {}
+                override fun onStopTrackingTouch(b: SeekBar?) {}
+            }) }
+        sheet.button("Play YouTube (pause audio)") { audio.pause(); audio.volume = 1f; asking = false; m.play() }
+        sheet.button("Keep audio (YouTube stays paused)") { asking = false }
+        sheet.button("Play both, set audio volume", false) {
+            Mp3Service.both = true
+            audio.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false)
+            audio.volume = 0.4f; volume.progress = 40; volume.visibility = android.view.View.VISIBLE
+            m.play()
+        }
+        sheet.addView(volume)
+        sheet.button("Done", true) { asking = false }
+        sheet.show()
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (fullScreen && playing) runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }

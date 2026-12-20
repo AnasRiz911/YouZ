@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.4 (2026-12-20)
+- New player look, matching the Wisp browser: a squiggly (wavy) progress line in the full music player, the pop-up player and the video player. The pop-up player is now a rounded card with artwork and the wavy line.
+- Video player: hold to play at 2x, swipe the left side for brightness and the right side for volume, and a Fit/Zoom/Fill picture button.
+- YouTube and offline audio no longer play together by accident: if audio is playing and YouTube starts, YouTube pauses and a quick prompt asks: play YouTube, keep audio, or play both with an audio volume slider.
+
 ## 1.16.3 (2026-12-20)
 - Much faster downloads from Share: the downloader starts in the background when the app opens or Share is tapped, the daily yt-dlp update no longer blocks a check, quality choices appear at once while the title loads, the link is read only once (the download reuses those details), and files download in 4 parallel parts.
 

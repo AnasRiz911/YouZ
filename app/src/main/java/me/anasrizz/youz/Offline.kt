@@ -37,6 +37,10 @@ class Mp3Service : MediaSessionService() {
         var minutes = 0
         private val handler = android.os.Handler(android.os.Looper.getMainLooper())
         private var player: Player? = null
+        /** The offline player, for the YouTube-or-audio prompt. */
+        val audioPlayer: Player? get() = player
+        /** True while the user chose to hear offline audio and YouTube together. */
+        var both = false
         private val sleep = Runnable { player?.pause(); minutes = 0 }
         fun sleepAfter(value: Int) {
             minutes = value
@@ -51,7 +55,11 @@ class Mp3Service : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build()
         player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) MainActivity.media?.pause() }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && !both) MainActivity.media?.pause()
+                // Back to normal once the audio stops: own audio focus and full volume again.
+                if (!isPlaying && both) { both = false; player.setAudioAttributes(AudioAttributes.DEFAULT, true); player.volume = 1f }
+            }
         })
         // The file address is dropped between app and player, so it is rebuilt from the id.
         val callback = object : MediaSession.Callback {

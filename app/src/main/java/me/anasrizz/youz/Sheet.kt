@@ -31,6 +31,7 @@ class Sheet(activity: Activity, title: String, message: String = "", cancelable:
         dialog.window?.run { setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); setGravity(Gravity.BOTTOM) }
     }
 
+    fun addView(v: android.view.View) { box.addView(v) }
     fun message(text: String) { body.text = text }
     fun progress() = ProgressBar(owner, null, android.R.attr.progressBarStyleHorizontal).also {
         it.isIndeterminate = true

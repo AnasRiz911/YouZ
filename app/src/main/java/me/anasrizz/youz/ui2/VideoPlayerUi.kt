@@ -79,6 +79,11 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
     var speed by remember { mutableFloatStateOf(1f) }
     var shown by remember { mutableStateOf(true) }
     var seekFlash by remember { mutableStateOf("") }
+    var fit by remember { mutableIntStateOf(0) }
+    var boost by remember { mutableStateOf(false) }
+    var normal by remember { mutableFloatStateOf(1f) }
+    val act = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
+    val audio = remember { act.getSystemService(android.media.AudioManager::class.java) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     var hideAt by remember { mutableLongStateOf(System.currentTimeMillis() + 3500) }
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -114,14 +119,35 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
                 useController = false; this.player = player; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 layoutParams = ViewGroup.LayoutParams(-1, -1)
             }
-        }, Modifier.fillMaxSize())
+        }, Modifier.fillMaxSize(), update = { it.resizeMode = when (fit) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } })
         // Tap toggles controls; double-tap the left or right half to skip.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures(
                 onTap = { if (shown) shown = false else poke() },
                 onDoubleTap = { o -> skip(if (o.x < size.width / 2) -10_000 else 10_000) },
+                // Hold for 2x speed, release to go back.
+                onLongPress = { normal = speed; player.setPlaybackSpeed(2f); boost = true },
+                onPress = { tryAwaitRelease(); if (boost) { boost = false; player.setPlaybackSpeed(normal) } },
             )
+        }.pointerInput(Unit) {
+            // Swipe up or down: left half brightness, right half volume.
+            androidx.compose.foundation.gestures.detectVerticalDragGestures { change, dy ->
+                if (change.position.x < size.width / 2) {
+                    val lp = act.window.attributes
+                    val cur = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
+                    lp.screenBrightness = (cur - dy / size.height).coerceIn(0.02f, 1f); act.window.attributes = lp
+                    seekFlash = "Brightness ${(lp.screenBrightness * 100).toInt()}%"
+                } else {
+                    val max = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                    val cur = audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                    val next = (cur - (dy / size.height * max * 1.6f)).coerceIn(0f, max.toFloat())
+                    if (next.toInt() != cur) audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, next.toInt(), 0)
+                    seekFlash = "Volume ${audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max}%"
+                }
+            }
         })
+        if (boost) Text("2×", Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge)
+            .padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
         if (seekFlash.isNotEmpty()) Text(seekFlash, Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .6f), MaterialTheme.shapes.extraLarge)
             .padding(horizontal = 20.dp, vertical = 10.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
         if (buffering) LoadingIndicator(Modifier.align(Alignment.Center).size(56.dp))
@@ -149,13 +175,12 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
                 }
                 Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     val fraction = dragging ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-                    Slider(fraction, { dragging = it; poke() },
-                        onValueChangeFinished = { dragging?.let { f -> if (duration > 0) player.seekTo((duration * f).toLong()) }; dragging = null },
-                        colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = Color.White.copy(alpha = .3f)))
+                    WavySeek(fraction, playing, { f -> if (duration > 0) player.seekTo((duration * f).toLong()); poke() },
+                        Modifier.fillMaxWidth(), track = Color.White.copy(alpha = .3f), onDrag = { dragging = it; poke() })
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("${Library.time((fraction * duration).toLong())} / ${Library.time(duration)}", color = Color.White, style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.weight(1f))
+                        FilledTonalButton({ fit = (fit + 1) % 3; poke() }) { Text(listOf("Fit", "Zoom", "Fill")[fit]) }
                         IconButton({ onFullscreen(!landscape) }) { Icon(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (landscape) "Exit fullscreen" else "Fullscreen", tint = Color.White) }
                     }
                 }
