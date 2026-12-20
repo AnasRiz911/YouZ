@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.7 (2026-12-20)
+- Pop-up player swipes: right for the next song, left for the previous song, and a long swipe all the way to the right or left edge stops the music and hides the player (swiping down still does too).
+
 ## 1.16.6 (2026-12-20)
 - Pop-up player: swipe it left for the next song or right for the previous one, or swipe it down to stop the music and hide the player.
 

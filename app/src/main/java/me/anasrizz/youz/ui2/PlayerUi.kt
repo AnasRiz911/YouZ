@@ -91,18 +91,25 @@ fun MiniPlayerBar(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = M
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val swipe = Modifier
         .offset { androidx.compose.ui.unit.IntOffset(ox.value.toInt(), oy.value.toInt()) }
-        .graphicsLayer { alpha = (1f - (kotlin.math.abs(ox.value) + kotlin.math.max(0f, oy.value)) / (size.width * 1.2f)).coerceIn(.2f, 1f) }
+        .graphicsLayer { alpha = (1f - kotlin.math.max(0f, kotlin.math.abs(ox.value) - size.width * .3f) / (size.width * .5f) - kotlin.math.max(0f, oy.value) / (size.width * 1.2f)).coerceIn(.2f, 1f) }
         .pointerInput(Unit) {
             detectDragGestures(
                 onDragEnd = {
                     scope.launch {
                         val w = size.width.toFloat(); val h = size.height.toFloat()
                         when {
-                            kotlin.math.abs(ox.value) > kotlin.math.max(w * .22f, oy.value) && ox.value < 0 -> {
-                                ox.animateTo(-w, tween(120)); state.controller?.seekToNext(); ox.snapTo(0f)
+                            // Far to either side: stop the music and hide the player.
+                            kotlin.math.abs(ox.value) > w * .6f && kotlin.math.abs(ox.value) > oy.value -> {
+                                ox.animateTo(if (ox.value > 0) w * 1.5f else -w * 1.5f, tween(160))
+                                state.controller?.run { stop(); clearMediaItems() }
+                                oy.snapTo(0f); ox.snapTo(0f)
                             }
-                            kotlin.math.abs(ox.value) > kotlin.math.max(w * .22f, oy.value) && ox.value > 0 -> {
-                                ox.animateTo(w, tween(120)); state.controller?.seekToPrevious(); ox.snapTo(0f)
+                            // Swipe right: next song. Swipe left: previous song.
+                            ox.value > w * .22f && ox.value > oy.value -> {
+                                ox.animateTo(w, tween(120)); state.controller?.seekToNext(); ox.snapTo(0f)
+                            }
+                            ox.value < -w * .22f && -ox.value > oy.value -> {
+                                ox.animateTo(-w, tween(120)); state.controller?.seekToPrevious(); ox.snapTo(0f)
                             }
                             oy.value > h * .6f -> {
                                 oy.animateTo(h * 4, tween(160))
