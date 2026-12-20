@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Forward10
@@ -81,6 +83,9 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
     var shown by remember { mutableStateOf(true) }
     var seekFlash by remember { mutableStateOf("") }
     var fit by remember { mutableIntStateOf(0) }
+    var skipSide by remember { mutableIntStateOf(0) }
+    var skipTotal by remember { mutableIntStateOf(0) }
+    var skipAt by remember { mutableLongStateOf(0) }
     var boost by remember { mutableStateOf(false) }
     var normal by remember { mutableFloatStateOf(1f) }
     val act = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
@@ -109,6 +114,14 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
     }
     LaunchedEffect(seekFlash) { if (seekFlash.isNotEmpty()) { delay(700); seekFlash = "" } }
     fun poke() { shown = true; hideAt = System.currentTimeMillis() + 3500 }
+    // Double-tap skip: the controls stay hidden and a soft highlight shows on the tapped side. Keep tapping to add more.
+    fun tapSkip(side: Int) {
+        val now = System.currentTimeMillis()
+        skipTotal = if (side == skipSide && now - skipAt < 900) skipTotal + 10 else 10
+        skipSide = side; skipAt = now
+        player.seekTo((player.currentPosition + side * 10_000L).coerceIn(0, player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
+    }
+    LaunchedEffect(skipAt) { if (skipAt > 0) { delay(850); if (System.currentTimeMillis() - skipAt >= 800) skipSide = 0 } }
     fun skip(ms: Long) {
         player.seekTo((player.currentPosition + ms).coerceIn(0, player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE))
         seekFlash = if (ms > 0) "+10 s" else "−10 s"; poke()
@@ -124,8 +137,11 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
         // Tap toggles controls; double-tap the left or right half to skip.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {
             detectTapGestures(
-                onTap = { if (shown) shown = false else poke() },
-                onDoubleTap = { o -> skip(if (o.x < size.width / 2) -10_000 else 10_000) },
+                onTap = { o ->
+                    val side = if (o.x < size.width / 2) -1 else 1
+                    if (skipSide == side && System.currentTimeMillis() - skipAt < 700) tapSkip(side) else if (shown) shown = false else poke()
+                },
+                onDoubleTap = { o -> tapSkip(if (o.x < size.width / 2) -1 else 1) },
                 // Hold for 2x speed, release to go back.
                 onLongPress = { normal = speed; player.setPlaybackSpeed(2f); boost = true },
                 onPress = { tryAwaitRelease(); if (boost) { boost = false; player.setPlaybackSpeed(normal) } },
@@ -149,6 +165,16 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
         })
         if (boost) Text("2×", Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraLarge)
             .padding(horizontal = 16.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
+        if (skipSide != 0) Box(
+            Modifier.align(if (skipSide < 0) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight(.7f).fillMaxWidth(.34f).padding(12.dp)
+                .background(Color.White.copy(alpha = .16f), RoundedCornerShape(56.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(if (skipSide < 0) Icons.Rounded.Replay10 else Icons.Rounded.Forward10, null, Modifier.size(40.dp), tint = Color.White)
+                Text("${if (skipSide < 0) "−" else "+"}$skipTotal s", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            }
+        }
         if (seekFlash.isNotEmpty()) Text(seekFlash, Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .6f), MaterialTheme.shapes.extraLarge)
             .padding(horizontal = 20.dp, vertical = 10.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
         if (buffering) LoadingIndicator(Modifier.align(Alignment.Center).size(56.dp))

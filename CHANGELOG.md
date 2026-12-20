@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.5 (2026-12-20)
+- Video player: double-tap to skip no longer brings up the controls over the picture. A soft see-through highlight shows on the tapped side with the seconds skipped, and tapping again quickly keeps adding 10 s.
+
 ## 1.16.4 (2026-12-20)
 - New player look, matching the Wisp browser: a squiggly (wavy) progress line in the full music player, the pop-up player and the video player. The pop-up player is now a rounded card with artwork and the wavy line.
 - Video player: hold to play at 2x, swipe the left side for brightness and the right side for volume, and a Fit/Zoom/Fill picture button.
