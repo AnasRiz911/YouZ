@@ -12,6 +12,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -79,8 +85,42 @@ fun MiniPlayerBar(state: PlayerState, onOpen: () -> Unit, modifier: Modifier = M
     val progress = if (state.duration > 0) (state.position.toFloat() / state.duration).coerceIn(0f, 1f) else 0f
     val ring = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .2f)
+    // Swipe the pill sideways to change song, or down to stop the music and hide the player.
+    val ox = remember { androidx.compose.animation.core.Animatable(0f) }
+    val oy = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val swipe = Modifier
+        .offset { androidx.compose.ui.unit.IntOffset(ox.value.toInt(), oy.value.toInt()) }
+        .graphicsLayer { alpha = (1f - (kotlin.math.abs(ox.value) + kotlin.math.max(0f, oy.value)) / (size.width * 1.2f)).coerceIn(.2f, 1f) }
+        .pointerInput(Unit) {
+            detectDragGestures(
+                onDragEnd = {
+                    scope.launch {
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        when {
+                            kotlin.math.abs(ox.value) > kotlin.math.max(w * .22f, oy.value) && ox.value < 0 -> {
+                                ox.animateTo(-w, tween(120)); state.controller?.seekToNext(); ox.snapTo(0f)
+                            }
+                            kotlin.math.abs(ox.value) > kotlin.math.max(w * .22f, oy.value) && ox.value > 0 -> {
+                                ox.animateTo(w, tween(120)); state.controller?.seekToPrevious(); ox.snapTo(0f)
+                            }
+                            oy.value > h * .6f -> {
+                                oy.animateTo(h * 4, tween(160))
+                                state.controller?.run { stop(); clearMediaItems() }
+                                oy.snapTo(0f); ox.snapTo(0f)
+                            }
+                            else -> { launch { ox.animateTo(0f, spring(0.6f, 400f)) }; oy.animateTo(0f, spring(0.6f, 400f)) }
+                        }
+                    }
+                },
+                onDragCancel = { scope.launch { ox.animateTo(0f); oy.animateTo(0f) } },
+            ) { change, drag ->
+                change.consume()
+                scope.launch { ox.snapTo(ox.value + drag.x); oy.snapTo((oy.value + drag.y).coerceAtLeast(0f)) }
+            }
+        }
     Surface(
-        onClick = onOpen, modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        onClick = onOpen, modifier = modifier.then(swipe).fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(32.dp),
         shadowElevation = 8.dp, tonalElevation = 4.dp,
     ) {

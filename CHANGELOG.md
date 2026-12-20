@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.6 (2026-12-20)
+- Pop-up player: swipe it left for the next song or right for the previous one, or swipe it down to stop the music and hide the player.
+
 ## 1.16.5 (2026-12-20)
 - Video player: double-tap to skip no longer brings up the controls over the picture. A soft see-through highlight shows on the tapped side with the seconds skipped, and tapping again quickly keeps adding 10 s.
 
