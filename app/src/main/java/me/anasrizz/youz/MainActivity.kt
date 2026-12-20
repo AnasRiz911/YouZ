@@ -63,6 +63,22 @@ class MainActivity : ComponentActivity() {
     private var fullScreen = false
     private var sheetOpen = false
     private var tallVideo = false
+    private var onShorts = false
+    private var hist = emptyList<String>()
+    private var histIndex = 0
+    private lateinit var floatingBar: View
+    private lateinit var shortsBack: View
+
+    private fun applyFloating() {
+        floatingBar.visibility = if (sheetOpen || fullScreen || onShorts) View.GONE else View.VISIBLE
+        shortsBack.visibility = if (onShorts && !fullScreen && !sheetOpen) View.VISIBLE else View.GONE
+    }
+
+    /** Leaves Shorts in one step, back to the page before the first short, instead of stepping through each short. */
+    private fun exitShorts() {
+        val j = (histIndex - 1 downTo 0).firstOrNull { it < hist.size && !hist[it].contains("/shorts") }
+        if (j != null) session.gotoHistoryIndex(j) else if (canGoBack) session.goBack() else session.loadUri(HOME)
+    }
 
     // Fullscreen follows the video's shape; the sensor picks which way up.
     private fun orient() {
@@ -92,12 +108,25 @@ class MainActivity : ComponentActivity() {
             addView(MiniPlayer.create(this@MainActivity))
             addView(dock)
         }
+        floatingBar = floating
+        // Soft see-through back button, shown only on Shorts where the dock steps aside so titles are never covered.
+        shortsBack = ImageView(this).apply {
+            setImageResource(R.drawable.ic_back_arrow)
+            setColorFilter(android.graphics.Color.WHITE)
+            background = Ui.round(0x66000000, 999f)
+            alpha = .55f
+            setPadding(24, 24, 24, 24)
+            visibility = View.GONE
+            contentDescription = "Back"
+            setOnClickListener { exitShorts() }
+        }
         val root = FrameLayout(this).apply {
             fitsSystemWindows = true
             setBackgroundColor(Ui.BG)
             addView(view, FrameLayout.LayoutParams(-1, -1))
             addView(bar, FrameLayout.LayoutParams(-1, 10, Gravity.TOP))
             addView(floating, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            addView(shortsBack, FrameLayout.LayoutParams(120, 120, Gravity.CENTER_VERTICAL or Gravity.START).apply { leftMargin = 12 })
         }
         // The dock hides while a video is fullscreen (see onFullScreen).
         // Short splash that fades as soon as the page paints.
@@ -116,6 +145,11 @@ class MainActivity : ComponentActivity() {
             splash.animate().alpha(0f).setDuration(200).withEndAction { splash.visibility = View.GONE }
         }
         splash.postDelayed(reveal, 1200)
+        session.historyDelegate = object : GeckoSession.HistoryDelegate {
+            override fun onHistoryStateChange(s: GeckoSession, list: GeckoSession.HistoryDelegate.HistoryList) {
+                hist = list.map { it.uri }; histIndex = list.currentIndex
+            }
+        }
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(s: GeckoSession, url: String) { bar.visibility = View.VISIBLE }
             override fun onProgressChange(s: GeckoSession, progress: Int) { bar.progress = progress }
@@ -127,6 +161,7 @@ class MainActivity : ComponentActivity() {
             override fun onLocationChange(s: GeckoSession, url: String?,
                 perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
                 pageUrl = url ?: return
+                onShorts = url.contains("/shorts/"); applyFloating()
                 Ui.highlight(dock, when {
                     url.contains("/feed/subscriptions") -> "Subs"
                     url.contains("/feed/library") || url.contains("/feed/you") -> "You"
@@ -178,7 +213,7 @@ class MainActivity : ComponentActivity() {
             override fun onFullScreen(s: GeckoSession, on: Boolean) {
                 fullScreen = on
                 orient()
-                floating.visibility = if (on || sheetOpen) View.GONE else View.VISIBLE
+                applyFloating()
                 root.fitsSystemWindows = !on
                 if (on) root.setPadding(0, 0, 0, 0) else root.requestApplyInsets()
                 if (Build.VERSION.SDK_INT >= 30) window.insetsController?.run {
@@ -227,7 +262,7 @@ class MainActivity : ComponentActivity() {
                 override fun onMessage(app: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any> {
                     if (message is JSONObject && message.has("sheet")) {
                         val open = message.optBoolean("sheet")
-                        runOnUiThread { sheetOpen = open; floating.visibility = if (open || fullScreen) View.GONE else View.VISIBLE }
+                        runOnUiThread { sheetOpen = open; applyFloating() }
                         return GeckoResult.fromValue("{}")
                     }
                     val p = getSharedPreferences("youz", MODE_PRIVATE)
@@ -243,7 +278,7 @@ class MainActivity : ComponentActivity() {
         view.postDelayed({ open() }, 4000)
 
         onBackPressedDispatcher.addCallback(this) {
-            if (fullScreen) session.exitFullScreen() else if (canGoBack) session.goBack() else moveTaskToBack(true)
+            if (fullScreen) session.exitFullScreen() else if (onShorts) exitShorts() else if (canGoBack) session.goBack() else moveTaskToBack(true)
         }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         Updates.schedule(this)

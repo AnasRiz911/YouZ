@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.8 (2026-12-20)
+- Shorts: the floating dock and pop-up player now step aside on Shorts so titles and channel names are no longer hidden behind them. A soft see-through back button appears on the left instead.
+- Back from Shorts (the button or the phone's back) now leaves Shorts in one step to the page you came from, instead of stepping through each short or reloading.
+
 ## 1.16.7 (2026-12-20)
 - Pop-up player swipes: right for the next song, left for the previous song, and a long swipe all the way to the right or left edge stops the music and hides the player (swiping down still does too).
 
