@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.9 (2026-12-20)
+- Shorts: YouTube's thin progress bar is replaced by a squiggly (wavy) Material Expressive seek bar. It waves while the short plays and flattens when paused; tap or drag it to jump anywhere in the video.
+
 ## 1.16.8 (2026-12-20)
 - Shorts: the floating dock and pop-up player now step aside on Shorts so titles and channel names are no longer hidden behind them. A soft see-through back button appears on the left instead.
 - Back from Shorts (the button or the phone's back) now leaves Shorts in one step to the page you came from, instead of stepping through each short or reloading.

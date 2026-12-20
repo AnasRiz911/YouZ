@@ -54,3 +54,67 @@ setInterval(() => {
     if (el.textContent.trim() === "Open App") el.style.display = "none";
   if (prefs.shorts && location.pathname.startsWith("/shorts")) location.replace("/");
 }, 500);
+
+// ---- Wavy (squiggly) seek bar on Shorts, replacing YouTube's thin one. Drag or tap to jump anywhere in the video. ----
+(() => {
+  const ACCENT = "#FFB4AB", TRACK = "rgba(255,255,255,.35)";
+  let box = null, cv = null, ctx = null, raf = 0, drag = null, amp = 0, phase = 0;
+  const onShorts = () => location.pathname.startsWith("/shorts");
+  function current() {
+    // The short on screen is the playing video nearest the middle of the screen.
+    let best = null, bestD = 1e9;
+    for (const v of document.querySelectorAll("video")) {
+      const r = v.getBoundingClientRect();
+      if (r.width < 100 || r.bottom < 0 || r.top > innerHeight) continue;
+      const d = Math.abs((r.top + r.bottom) / 2 - innerHeight / 2);
+      if (d < bestD) { best = v; bestD = d; }
+    }
+    return best;
+  }
+  function make() {
+    box = document.createElement("div");
+    box.id = "yz-wave";
+    box.style.cssText = "position:fixed;left:0;right:0;bottom:0;height:56px;padding:0 14px calc(env(safe-area-inset-bottom,0px) + 6px);box-sizing:border-box;z-index:2147483646;touch-action:none;user-select:none;-webkit-user-select:none";
+    cv = document.createElement("canvas");
+    cv.style.cssText = "width:100%;height:100%;display:block";
+    box.appendChild(cv); document.documentElement.appendChild(box);
+    ctx = cv.getContext("2d");
+    const frac = (e) => { const r = cv.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); };
+    const stop = (e) => { e.stopPropagation(); };
+    box.addEventListener("pointerdown", (e) => { stop(e); e.preventDefault(); box.setPointerCapture(e.pointerId); drag = frac(e); });
+    box.addEventListener("pointermove", (e) => { if (drag !== null) { stop(e); drag = frac(e); } });
+    const end = (e) => {
+      if (drag === null) return; stop(e);
+      const v = current(); if (v && isFinite(v.duration)) v.currentTime = drag * v.duration;
+      drag = null;
+    };
+    box.addEventListener("pointerup", end); box.addEventListener("pointercancel", () => { drag = null; });
+    for (const t of ["touchstart", "touchmove", "touchend"]) box.addEventListener(t, (e) => { e.stopPropagation(); e.preventDefault(); }, { passive: false });
+    const style = document.createElement("style"); style.id = "yz-wave-css";
+    style.textContent = '[class*="rogress"][class*="eel" i], [class*="eel" i][class*="rogress"], ytm-reel-player-progress-bar-renderer, .ytReelPlayerProgressBar { opacity:0!important; pointer-events:none!important; }';
+    document.documentElement.appendChild(style);
+  }
+  function remove() { cancelAnimationFrame(raf); raf = 0; box?.remove(); document.getElementById("yz-wave-css")?.remove(); box = cv = ctx = null; }
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    if (!ctx) return;
+    const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const v = current();
+    const f = drag !== null ? drag : (v && isFinite(v.duration) && v.duration > 0 ? v.currentTime / v.duration : 0);
+    const playing = v && !v.paused && !v.ended;
+    amp += ((playing || drag !== null ? 1 : 0) - amp) * 0.12; phase += 0.09;
+    const cy = h - 16, x = w * f, stroke = 4, a = 4.5 * amp, len = 26;
+    ctx.lineCap = "round"; ctx.lineWidth = stroke;
+    ctx.strokeStyle = TRACK; ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(w, cy); ctx.stroke();
+    ctx.strokeStyle = ACCENT; ctx.beginPath(); ctx.moveTo(0, cy);
+    for (let px = 0; px <= x; px += 3) ctx.lineTo(px, cy + a * Math.sin((px / len) * 2 * Math.PI - phase));
+    ctx.stroke();
+    ctx.fillStyle = ACCENT; ctx.beginPath(); ctx.arc(x, cy, drag !== null ? 9 : 7, 0, 2 * Math.PI); ctx.fill();
+  }
+  setInterval(() => {
+    if (onShorts() && !box) { make(); raf = requestAnimationFrame(frame); }
+    else if (!onShorts() && box) remove();
+  }, 400);
+})();
