@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
                 hist = list.map { it.uri }; histIndex = list.currentIndex
             }
         }
+        CrashLog.pending(this)?.let { text -> window.decorView.post { CrashLog.show(this, text) } }
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(s: GeckoSession, url: String) { bar.visibility = View.VISIBLE }
             override fun onProgressChange(s: GeckoSession, progress: Int) { bar.progress = progress }

@@ -71,20 +71,44 @@ object Downloader {
         } finally { engine.unlock() }
     }
 
-    /**
-     * "CANNOT LINK EXECUTABLE ... libandroid-support.so" means the unpacked python files are incomplete (an unpack was
-     * cut short). Mark it for repair and restart the app once, which unpacks everything again.
-     */
-    private fun repairIfBroken(ctx: Context, t: Throwable): Boolean {
-        if (!(t.message ?: "").contains("CANNOT LINK EXECUTABLE")) return false
-        val prefs = ctx.getSharedPreferences("downloader", Context.MODE_PRIVATE)
-        if (System.currentTimeMillis() - prefs.getLong("repaired", 0L) < 10 * 60_000L) return false
-        prefs.edit().putBoolean("repair", true).putLong("repaired", System.currentTimeMillis()).apply()
-        val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return false
-        val pending = android.app.PendingIntent.getActivity(ctx, 77, launch, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_CANCEL_CURRENT)
-        ctx.getSystemService(android.app.AlarmManager::class.java).set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 700, pending)
-        android.os.Process.killProcess(android.os.Process.myPid())
-        return true
+    private fun isBroken(t: Throwable) = (t.message ?: "").contains("CANNOT LINK EXECUTABLE")
+
+    /** What is on the phone, so a failure can be understood from the message alone. */
+    private fun diag(ctx: Context): String {
+        val found = listOf(ctx.noBackupFilesDir, ctx.filesDir).flatMap { root ->
+            root.walkTopDown().filter { it.name == "libandroid-support.so" }.map { it.absolutePath.removePrefix(ctx.dataDir.absolutePath) }.toList()
+        }
+        val dir = File(ctx.noBackupFilesDir, "youtubedl-android")
+        return "Downloader files: ${dir.walkTopDown().count()} entries, libandroid-support.so ${if (found.isEmpty()) "missing" else found.first()}, " +
+            "${ctx.noBackupFilesDir.usableSpace / 1048576} MB free"
+    }
+
+    /** Deletes the unpacked python files and unpacks them again without restarting the app. */
+    private fun repair(ctx: Context) {
+        engine.lock()
+        try {
+            ctx.noBackupFilesDir.listFiles()?.filter { it.name.startsWith("youtubedl") }?.forEach { it.deleteRecursively() }
+            // The libraries remember they were set up; let them do it again.
+            for (inst in listOf<Any>(YoutubeDL.getInstance(), FFmpeg.getInstance())) {
+                for (c in generateSequence<Class<*>>(inst.javaClass) { it.superclass }) for (f in c.declaredFields) {
+                    if (f.type == java.lang.Boolean.TYPE && f.name.contains("init", ignoreCase = true)) runCatching { f.isAccessible = true; f.setBoolean(inst, false) }
+                }
+            }
+            ready = false
+            YoutubeDL.getInstance().init(ctx.applicationContext)
+            FFmpeg.getInstance().init(ctx.applicationContext)
+            ready = true
+        } finally { engine.unlock() }
+    }
+
+    /** Runs yt-dlp; if its python files turn out to be damaged, repairs them and tries once more. */
+    private fun exec(ctx: Context, req: YoutubeDLRequest, id: String? = null, cb: ((Float, Long, String) -> Unit)? = null): com.yausername.youtubedl_android.YoutubeDLResponse {
+        fun go() = if (id != null) YoutubeDL.getInstance().execute(req, id, cb) else YoutubeDL.getInstance().execute(req)
+        return try { go() } catch (t: Exception) {
+            if (!isBroken(t)) throw t
+            repair(ctx)
+            try { go() } catch (t2: Exception) { throw if (isBroken(t2)) RuntimeException("Downloader could not start. ${diag(ctx)}", t2) else t2 }
+        }
     }
 
     /**
@@ -114,7 +138,7 @@ object Downloader {
         val req = YoutubeDLRequest(url)
         req.addOption("--dump-single-json"); req.addOption("--no-playlist"); req.addOption("--skip-download")
         req.addOption("--no-warnings"); req.addOption("--socket-timeout", "15")
-        val out = try { YoutubeDL.getInstance().execute(req).out } catch (t: Throwable) { repairIfBroken(ctx, t); throw t }
+        val out = exec(ctx, req).out
         val json = org.json.JSONObject(out.substring(out.indexOf('{')))
         val file = File(ctx.cacheDir, "info-" + url.hashCode().toUInt() + ".json").also { it.writeText(json.toString()) }
         cached[url] = Cached(file, System.currentTimeMillis())
@@ -167,8 +191,8 @@ object Downloader {
                     } }
                 }
                 // If the saved details have gone stale, fall back to reading the page again.
-                try { YoutubeDL.getInstance().execute(request(saved != null), "yz$id", onLine) }
-                catch (e: Exception) { if (saved == null || e is kotlinx.coroutines.CancellationException || !running.containsKey(id)) throw e; YoutubeDL.getInstance().execute(request(false), "yz$id", onLine) }
+                try { exec(app, request(saved != null), "yz$id", onLine) }
+                catch (e: Exception) { if (saved == null || e is kotlinx.coroutines.CancellationException || !running.containsKey(id)) throw e; exec(app, request(false), "yz$id", onLine) }
                 if (playlist) {
                     // Everything this download saved into its own folder becomes a playlist.
                     val made = files(app).filter { java.io.File(it.uri.path!!).lastModified() >= started - 5000 && java.io.File(it.uri.path!!).parentFile != dir(app) }
@@ -178,9 +202,8 @@ object Downloader {
                 }
                 tasks.update { l -> l.map { if (it.id == id) it.copy(progress = 1f, state = "Done") else it } }
             } catch (t: Throwable) {
-                repairIfBroken(app, t)
                 if (t is kotlinx.coroutines.CancellationException) throw t
-                tasks.update { l -> l.map { if (it.id == id) it.copy(state = "Failed", error = (t.message ?: t.javaClass.simpleName).lines().last { s -> s.isNotBlank() }.take(160)) else it } }
+                tasks.update { l -> l.map { if (it.id == id) it.copy(state = "Failed", error = (t.message ?: t.javaClass.simpleName).lines().last { s -> s.isNotBlank() }.take(300)) else it } }
             } finally { running.remove(id) }
         }
     }

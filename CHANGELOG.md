@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.11 (2026-12-21)
+- Downloads: no more automatic restart (it looked like a crash). If the downloader's files are damaged it now repairs them in place and retries, and if it still cannot start it shows what is wrong.
+- New: if YouZ ever closes unexpectedly, the next time you open it a sheet shows what happened, with Copy and Share buttons.
+
 ## 1.16.10 (2026-12-21)
 - Fix: downloads failing with "CANNOT LINK EXECUTABLE ... libandroid-support.so". When the downloader's unpacked files are damaged, YouZ now wipes them, restarts once and unpacks them again automatically.
 
