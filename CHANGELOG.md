@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.10 (2026-12-21)
+- Fix: downloads failing with "CANNOT LINK EXECUTABLE ... libandroid-support.so". When the downloader's unpacked files are damaged, YouZ now wipes them, restarts once and unpacks them again automatically.
+
 ## 1.16.9 (2026-12-20)
 - Shorts: YouTube's thin progress bar is replaced by a squiggly (wavy) Material Expressive seek bar. It waves while the short plays and flattens when paused; tap or drag it to jump anywhere in the video.
 

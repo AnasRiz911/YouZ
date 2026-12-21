@@ -59,10 +59,32 @@ object Downloader {
         engine.lock()
         try {
             if (ready) return
+            // A damaged install (python files missing) is wiped here so it unpacks again from scratch.
+            val flags = ctx.getSharedPreferences("downloader", Context.MODE_PRIVATE)
+            if (flags.getBoolean("repair", false)) {
+                ctx.noBackupFilesDir.listFiles()?.filter { it.name.startsWith("youtubedl") }?.forEach { it.deleteRecursively() }
+                flags.edit().putBoolean("repair", false).putLong("updated", 0L).apply()
+            }
             YoutubeDL.getInstance().init(ctx.applicationContext)
             FFmpeg.getInstance().init(ctx.applicationContext)
             ready = true
         } finally { engine.unlock() }
+    }
+
+    /**
+     * "CANNOT LINK EXECUTABLE ... libandroid-support.so" means the unpacked python files are incomplete (an unpack was
+     * cut short). Mark it for repair and restart the app once, which unpacks everything again.
+     */
+    private fun repairIfBroken(ctx: Context, t: Throwable): Boolean {
+        if (!(t.message ?: "").contains("CANNOT LINK EXECUTABLE")) return false
+        val prefs = ctx.getSharedPreferences("downloader", Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - prefs.getLong("repaired", 0L) < 10 * 60_000L) return false
+        prefs.edit().putBoolean("repair", true).putLong("repaired", System.currentTimeMillis()).apply()
+        val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return false
+        val pending = android.app.PendingIntent.getActivity(ctx, 77, launch, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_CANCEL_CURRENT)
+        ctx.getSystemService(android.app.AlarmManager::class.java).set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 700, pending)
+        android.os.Process.killProcess(android.os.Process.myPid())
+        return true
     }
 
     /**
@@ -92,7 +114,7 @@ object Downloader {
         val req = YoutubeDLRequest(url)
         req.addOption("--dump-single-json"); req.addOption("--no-playlist"); req.addOption("--skip-download")
         req.addOption("--no-warnings"); req.addOption("--socket-timeout", "15")
-        val out = YoutubeDL.getInstance().execute(req).out
+        val out = try { YoutubeDL.getInstance().execute(req).out } catch (t: Throwable) { repairIfBroken(ctx, t); throw t }
         val json = org.json.JSONObject(out.substring(out.indexOf('{')))
         val file = File(ctx.cacheDir, "info-" + url.hashCode().toUInt() + ".json").also { it.writeText(json.toString()) }
         cached[url] = Cached(file, System.currentTimeMillis())
@@ -156,6 +178,7 @@ object Downloader {
                 }
                 tasks.update { l -> l.map { if (it.id == id) it.copy(progress = 1f, state = "Done") else it } }
             } catch (t: Throwable) {
+                repairIfBroken(app, t)
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 tasks.update { l -> l.map { if (it.id == id) it.copy(state = "Failed", error = (t.message ?: t.javaClass.simpleName).lines().last { s -> s.isNotBlank() }.take(160)) else it } }
             } finally { running.remove(id) }
