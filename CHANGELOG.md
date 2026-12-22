@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.12 (2026-12-22)
+- Fix: crash "Service not registered" (MediaControllerImplBase) when leaving or reopening the music player. The player no longer opens its connection to the music service twice, and it releases it safely.
+- Video player: zoom in while playing or paused. Pinch with two fingers (up to 4x) and drag to move around, or tap the new zoom button to step through 1.5x, 2x, 3x and back. Zoom resets on the next video. Good for vertical videos on a wide screen.
+
 ## 1.16.11 (2026-12-21)
 - Downloads: no more automatic restart (it looked like a crash). If the downloader's files are damaged it now repairs them in place and retries, and if it still cannot start it shows what is wrong.
 - New: if YouZ ever closes unexpectedly, the next time you open it a sheet shows what happened, with Copy and Share buttons.

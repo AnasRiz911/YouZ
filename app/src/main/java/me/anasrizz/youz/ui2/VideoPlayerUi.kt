@@ -6,7 +6,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +89,9 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
     var shown by remember { mutableStateOf(true) }
     var seekFlash by remember { mutableStateOf("") }
     var fit by remember { mutableIntStateOf(0) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
     var skipSide by remember { mutableIntStateOf(0) }
     var skipTotal by remember { mutableIntStateOf(0) }
     var skipAt by remember { mutableLongStateOf(0) }
@@ -107,6 +116,7 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
         player.addListener(l)
         onDispose { player.removeListener(l) }
     }
+    LaunchedEffect(index) { zoom = 1f; panX = 0f; panY = 0f }
     LaunchedEffect(player) { while (true) { position = player.currentPosition; delay(250) } }
     LaunchedEffect(shown, playing, hideAt, dragging) {
         onBars(shown || !landscape)
@@ -133,9 +143,23 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
                 useController = false; this.player = player; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 layoutParams = ViewGroup.LayoutParams(-1, -1)
             }
-        }, Modifier.fillMaxSize(), update = { it.resizeMode = when (fit) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } })
+        }, Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = panX, translationY = panY), update = { it.resizeMode = when (fit) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } })
         // Tap toggles controls; double-tap the left or right half to skip.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {
+            // Pinch with two fingers to zoom (playing or paused) and drag to move around; one finger keeps its usual gestures.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                do {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (e.changes.count { it.pressed } >= 2) {
+                        val pan = e.calculatePan(); zoom = (zoom * e.calculateZoom()).coerceIn(1f, 4f)
+                        val mx = (zoom - 1f) * size.width / 2f; val my = (zoom - 1f) * size.height / 2f
+                        panX = (panX + pan.x).coerceIn(-mx, mx); panY = (panY + pan.y).coerceIn(-my, my)
+                        e.changes.forEach { it.consume() }
+                    }
+                } while (e.changes.any { it.pressed })
+            }
+        }.pointerInput(Unit) {
             detectTapGestures(
                 onTap = { o ->
                     val side = if (o.x < size.width / 2) -1 else 1
@@ -207,6 +231,7 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("${Library.time((fraction * duration).toLong())} / ${Library.time(duration)}", color = Color.White, style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.weight(1f))
+                        FilledTonalButton({ zoom = when { zoom < 1.4f -> 1.5f; zoom < 1.9f -> 2f; zoom < 2.9f -> 3f; else -> 1f }; panX = 0f; panY = 0f; poke() }) { Text("${"%.1f".format(zoom).removeSuffix(".0")}×") }
                         FilledTonalButton({ fit = (fit + 1) % 3; poke() }) { Text(listOf("Fit", "Zoom", "Fill")[fit]) }
                         IconButton({ onFullscreen(!landscape) }) { Icon(if (landscape) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (landscape) "Exit fullscreen" else "Fullscreen", tint = Color.White) }
                     }

@@ -42,7 +42,10 @@ class PlayerState(private val activity: ComponentActivity) {
     }
 
     fun start() {
-        val future = MediaController.Builder(activity, SessionToken(activity, ComponentName(activity, Mp3Service::class.java))).buildAsync()
+        // Already connecting or connected: opening a second connection leaked the first one, which crashed on release.
+        if (pending != null) return
+        val app = activity.applicationContext
+        val future = MediaController.Builder(app, SessionToken(app, ComponentName(app, Mp3Service::class.java))).buildAsync()
         pending = future
         future.addListener({
             if (pending !== future) return@addListener
@@ -53,8 +56,8 @@ class PlayerState(private val activity: ComponentActivity) {
 
     fun stop() {
         controller?.removeListener(listener)
-        pending?.let { MediaController.releaseFuture(it) }
-        pending = null; controller = null
+        val f = pending; pending = null; controller = null
+        if (f != null) runCatching { MediaController.releaseFuture(f) }
     }
 
     fun poll() { controller?.let { position = it.currentPosition; duration = it.duration.coerceAtLeast(0) } }
