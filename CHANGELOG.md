@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0 (2026-12-25)
+- Fixed the in-app updater layout. The progress bar used to appear underneath the buttons and the release notes were shown as raw text. Now the sheet shows "your version → new version" and the download size, the release notes in their own scrolling box (so the buttons always stay visible), and the buttons at the bottom.
+- New squiggly (wavy) update progress. While an update downloads you see a big percentage, the wavy line, how much of the file is done, the download speed, the time left, and what it is doing (small patch, applying the patch, full update, handing over to Android). Close the sheet and open it again and the live numbers are still there.
+- Offline gallery, in the style of Wisp's vault: sort your list by Default, Newest, Size, Longest or Name, and tap the new info button on any video or song (or select one and tap Details) for a large preview with the length, resolution, size, date added and where it is stored, plus Play, Rename and Delete.
+- Video player, with ideas from the Wisp player: a More options sheet (speed chips, Fit / Zoom / Fill, reset zoom, loop this video, tips) and Lock controls, which ignores every touch until you tap the unlock button, so a pocket or a child cannot skip or pause.
+
 ## 1.16.12 (2026-12-22)
 - Fix: crash "Service not registered" (MediaControllerImplBase) when leaving or reopening the music player. The player no longer opens its connection to the music service twice, and it releases it safely.
 - Video player: zoom in while playing or paused. Pinch with two fingers (up to 4x) and drag to move around, or tap the new zoom button to step through 1.5x, 2x, 3x and back. Zoom resets on the next video. Good for vertical videos on a wide screen.

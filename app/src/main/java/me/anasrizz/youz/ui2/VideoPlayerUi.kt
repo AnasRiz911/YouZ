@@ -50,6 +50,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,7 +86,7 @@ import me.anasrizz.youz.Library
 private val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 /** YouTube-style video player: tap to show controls, double-tap sides to skip 10 seconds, speed, fullscreen, previous and next. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> Unit, onBars: (Boolean) -> Unit) {
     var title by remember { mutableStateOf(player.mediaMetadata.title?.toString().orEmpty()) }
@@ -97,6 +106,9 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
     var skipAt by remember { mutableLongStateOf(0) }
     var boost by remember { mutableStateOf(false) }
     var normal by remember { mutableFloatStateOf(1f) }
+    var locked by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(false) }
+    var loop by remember { mutableStateOf(player.repeatMode == Player.REPEAT_MODE_ONE) }
     val act = androidx.compose.ui.platform.LocalContext.current as android.app.Activity
     val audio = remember { act.getSystemService(android.media.AudioManager::class.java) }
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -114,7 +126,7 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
             }
         }
         player.addListener(l)
-        onDispose { player.removeListener(l) }
+        onDispose { player.removeListener(l); player.repeatMode = Player.REPEAT_MODE_OFF }
     }
     LaunchedEffect(index) { zoom = 1f; panX = 0f; panY = 0f }
     LaunchedEffect(player) { while (true) { position = player.currentPosition; delay(250) } }
@@ -145,7 +157,8 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
             }
         }, Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = panX, translationY = panY), update = { it.resizeMode = when (fit) { 1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; 2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT } })
         // Tap toggles controls; double-tap the left or right half to skip.
-        Box(Modifier.fillMaxSize().pointerInput(Unit) {
+        Box(Modifier.fillMaxSize().pointerInput(locked) {
+            if (locked) return@pointerInput
             // Pinch with two fingers to zoom (playing or paused) and drag to move around; one finger keeps its usual gestures.
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -159,7 +172,8 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
                     }
                 } while (e.changes.any { it.pressed })
             }
-        }.pointerInput(Unit) {
+        }.pointerInput(locked) {
+            if (locked) return@pointerInput
             detectTapGestures(
                 onTap = { o ->
                     val side = if (o.x < size.width / 2) -1 else 1
@@ -170,7 +184,8 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
                 onLongPress = { normal = speed; player.setPlaybackSpeed(2f); boost = true },
                 onPress = { tryAwaitRelease(); if (boost) { boost = false; player.setPlaybackSpeed(normal) } },
             )
-        }.pointerInput(Unit) {
+        }.pointerInput(locked) {
+            if (locked) return@pointerInput
             // Swipe up or down: left half brightness, right half volume.
             detectVerticalDragGestures { change, dy ->
                 if (change.position.x < size.width / 2) {
@@ -202,12 +217,35 @@ fun VideoScreen(player: Player, onBack: () -> Unit, onFullscreen: (Boolean) -> U
         if (seekFlash.isNotEmpty()) Text(seekFlash, Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .6f), MaterialTheme.shapes.extraLarge)
             .padding(horizontal = 20.dp, vertical = 10.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
         if (buffering) LoadingIndicator(Modifier.align(Alignment.Center).size(56.dp))
+        // Locked: touches do nothing except the unlock button, so a pocket or a child can't skip or pause.
+        if (locked) FilledTonalIconButton({ locked = false; poke() }, Modifier.align(Alignment.CenterStart).padding(16.dp)) { Icon(Icons.Rounded.Lock, "Unlock controls") }
+        if (options) ModalBottomSheet({ options = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Speed", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    speeds.forEach { r -> FilterChip(speed == r, { player.setPlaybackSpeed(r); speed = r }, { Text(if (r == 1f) "1×" else "$r×") }) }
+                }
+                Text("Picture", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Fit", "Zoom", "Fill").forEachIndexed { i, n -> FilterChip(fit == i, { fit = i }, { Text(n) }) }
+                    FilterChip(zoom > 1f, { zoom = 1f; panX = 0f; panY = 0f }, { Text(if (zoom > 1f) "Reset zoom" else "Zoom 1×") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(loop, { loop = !loop; player.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF }, { Text("Loop this video") })
+                    FilterChip(false, { options = false; locked = true; shown = false }, { Text("Lock controls") })
+                }
+                Text("Tip: double-tap the sides to skip 10 seconds, hold for 2×, swipe the left side for brightness and the right side for volume, and pinch to zoom.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
 
-        AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(shown && !locked, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.65f), Color.Transparent, Color.Transparent, Color.Black.copy(.75f))))) {
                 Row(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }
                     Text(title, Modifier.weight(1f).padding(horizontal = 4.dp), color = Color.White, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                    IconButton({ locked = true; shown = false }) { Icon(Icons.Rounded.LockOpen, "Lock controls", tint = Color.White) }
+                    IconButton({ options = true }) { Icon(Icons.Rounded.MoreVert, "More options", tint = Color.White) }
                     FilledTonalButton({
                         player.setPlaybackSpeed(speeds[(speeds.indexOf(speed).let { if (it < 0) 2 else it } + 1) % speeds.size].also { speed = it }); poke()
                     }) { Text(if (speed == 1f) "1×" else "${speed}×") }

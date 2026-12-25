@@ -13,6 +13,11 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -108,6 +113,7 @@ class OfflineModel {
     var selecting by mutableStateOf(false)
     var selected by mutableStateOf(setOf<String>())
     var needAccess by mutableStateOf(false)
+    var sort by androidx.compose.runtime.mutableIntStateOf(0)
     var youzBytes by androidx.compose.runtime.mutableLongStateOf(0)
     var totalBytes by androidx.compose.runtime.mutableLongStateOf(1)
     var freeBytes by androidx.compose.runtime.mutableLongStateOf(0)
@@ -149,6 +155,7 @@ private sealed interface Prompt {
     data class RenamePlaylist(val name: String) : Prompt
     data class DeletePlaylist(val name: String) : Prompt
     data class PickPlaylist(val items: List<Library.Item>) : Prompt
+    data class Details(val item: Library.Item) : Prompt
 }
 
 private val categories = listOf("YouZ videos", "YouZ audio", "Local videos", "Local audio", "Playlists")
@@ -165,7 +172,14 @@ fun OfflineScreen(
     val inCategory = remember(m.items, m.category) {
         m.items.filter { when (m.category) { 0 -> it.downloaded && it.video; 1 -> it.downloaded && !it.video; 2 -> !it.downloaded && it.video; 3 -> !it.downloaded && !it.video; else -> false } }
     }
-    val shown = m.open?.let { name -> (m.playlists[name] ?: emptyList()).mapNotNull { byId[it] } } ?: inCategory
+    val shown = m.open?.let { name -> (m.playlists[name] ?: emptyList()).mapNotNull { byId[it] } }
+        ?: when (m.sort) {
+            1 -> inCategory.sortedByDescending { fileOf(it)?.lastModified() ?: 0L }
+            2 -> inCategory.sortedByDescending { fileOf(it)?.length() ?: 0L }
+            3 -> inCategory.sortedByDescending { it.durationMs }
+            4 -> inCategory.sortedBy { it.title.lowercase() }
+            else -> inCategory
+        }
     fun count(c: Int) = if (c == 4) m.playlists.size else m.items.count { when (c) { 0 -> it.downloaded && it.video; 1 -> it.downloaded && !it.video; 2 -> !it.downloaded && it.video; else -> !it.downloaded && !it.video } }
     fun play(list: List<Library.Item>, index: Int) {
         val target = list[index]
@@ -228,6 +242,7 @@ fun OfflineScreen(
                         Text("${chosen.size} selected", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 4.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton({ m.selected = if (chosen.size == shown.size) emptySet() else shown.map { it.id }.toSet() }) { Text(if (chosen.size == shown.size) "None" else "All") }
+                            if (chosen.size == 1) FilledTonalButton({ prompt = Prompt.Details(chosen[0]) }) { Icon(Icons.Rounded.Info, null, Modifier.size(18.dp)); Text("  Details") }
                             FilledTonalButton({ prompt = Prompt.PickPlaylist(chosen) }, enabled = chosen.isNotEmpty()) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, Modifier.size(18.dp)); Text("  Playlist") }
                             if (chosen.size == 1 && chosen[0].downloaded) FilledTonalButton({ prompt = Prompt.Rename(chosen[0]) }) { Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Text("  Rename") }
                             if (m.open != null) FilledTonalButton({ Playlists.remove(ctx, m.open!!, chosen.map { it.id }); m.playlists = Playlists.all(ctx); leave() }, enabled = chosen.isNotEmpty()) { Text("Remove from playlist") }
@@ -239,6 +254,7 @@ fun OfflineScreen(
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (shown.isNotEmpty()) FilterChip(false, { m.selecting = true }, { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)) })
                 if (m.open == null && m.category >= 2) FilterChip(false, onAdd, { Text("Add files") }, leadingIcon = { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)) })
+                if (m.open == null && shown.size > 1) FilterChip(m.sort != 0, { m.sort = (m.sort + 1) % SORTS.size }, { Text("Sort: ${SORTS[m.sort]}") })
             }
         }
         // Playlists overview.
@@ -280,7 +296,7 @@ fun OfflineScreen(
                 }
             }
             itemsIndexed(shown, key = { _, it -> "m-" + it.id }) { index, item ->
-                MediaCard(item, state, item.id in m.selected, m.selecting,
+                MediaCard(item, state, item.id in m.selected, m.selecting, onInfo = { prompt = Prompt.Details(item) },
                     onClick = { if (m.selecting) m.selected = if (item.id in m.selected) m.selected - item.id else m.selected + item.id else play(shown, index) },
                     onLong = { m.selecting = true; m.selected = m.selected + item.id })
             }
@@ -329,13 +345,75 @@ fun OfflineScreen(
                 m.playlists.keys.forEach { name -> TextButton({ Playlists.add(ctx, name, p.items.map { it.id }); m.playlists = Playlists.all(ctx); leave(); dismiss() }, Modifier.fillMaxWidth()) { Text(name) } }
             } },
             confirmButton = {}, dismissButton = { TextButton(::dismiss) { Text("Cancel") } })
+        is Prompt.Details -> DetailsSheet(p.item, onPlay = { dismiss(); play(listOf(p.item), 0) },
+            onRename = if (p.item.downloaded) ({ prompt = Prompt.Rename(p.item) }) else null,
+            onDelete = { prompt = Prompt.Delete(listOf(p.item)) }, onClose = ::dismiss)
         null -> {}
+    }
+}
+
+private val SORTS = listOf("Default", "Newest", "Size", "Longest", "Name")
+
+internal fun fileOf(item: Library.Item): java.io.File? = item.uri.takeIf { it.scheme == "file" }?.path?.let { java.io.File(it) }
+
+/** Big preview with everything known about a file, like the details view in Wisp's vault. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailsSheet(item: Library.Item, onPlay: () -> Unit, onRename: (() -> Unit)?, onDelete: () -> Unit, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val (frame, length) = rememberPreview(item)
+    var resolution by remember(item.uri) { mutableStateOf("") }
+    LaunchedEffect(item.uri) {
+        if (!item.video) return@LaunchedEffect
+        resolution = withContext(Dispatchers.IO) {
+            val r = MediaMetadataRetriever()
+            runCatching {
+                if (item.uri.scheme == "file") r.setDataSource(item.uri.path) else r.setDataSource(ctx, item.uri)
+                var w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                var h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
+                if (w > 0) "$w×$h (${minOf(w, h)}p)" else ""
+            }.getOrDefault("").also { r.release() }
+        }
+    }
+    val file = fileOf(item)
+    val rows = listOf(
+        "Type" to if (item.video) "Video" else "Audio",
+        "Length" to if (length > 0) Library.time(length) else "",
+        "Resolution" to resolution,
+        "Size" to sizeText(item),
+        "Added" to (file?.lastModified()?.takeIf { it > 0 }?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) } ?: ""),
+        "Where" to if (item.downloaded) "YouZ downloads" else "On this phone",
+    ).filter { it.second.isNotEmpty() }
+    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(onClick = onPlay), Alignment.Center) {
+                if (frame != null) Image(frame.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Icon(if (item.video) Icons.Rounded.PlayArrow else Icons.Rounded.MusicNote, null, Modifier.size(48.dp), MaterialTheme.colorScheme.primary)
+                if (frame != null) Box(Modifier.size(64.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)), Alignment.Center) { Icon(Icons.Rounded.PlayArrow, "Play", Modifier.size(38.dp), Color.White) }
+            }
+            Text(item.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (item.artist.isNotEmpty()) Text(item.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rows.forEach { (k, v) ->
+                        Row { Text(k, Modifier.weight(.35f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(v, Modifier.weight(.65f), style = MaterialTheme.typography.bodyMedium) }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onPlay, Modifier.weight(1f)) { Icon(Icons.Rounded.PlayArrow, null); Text("  Play") }
+                if (onRename != null) FilledTonalButton(onRename) { Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Text("  Rename") }
+                FilledTonalButton(onDelete) { Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp)) }
+            }
+        }
     }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun MediaCard(item: Library.Item, state: PlayerState, picked: Boolean, selecting: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
+private fun MediaCard(item: Library.Item, state: PlayerState, picked: Boolean, selecting: Boolean, onInfo: () -> Unit, onClick: () -> Unit, onLong: () -> Unit) {
     val (frame, length) = rememberPreview(item)
     val current = state.mediaId == item.id
     val sub = listOf(item.artist, if (item.video) "Video" else "Audio", if (length > 0) Library.time(length) else "", sizeText(item)).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -348,6 +426,7 @@ private fun MediaCard(item: Library.Item, state: PlayerState, picked: Boolean, s
                 if (length > 0) Text(Library.time(length), Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = .7f))
                     .padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
                 if (selecting) Checkbox(picked, null, Modifier.align(Alignment.TopStart).padding(12.dp))
+                else IconButton(onInfo, Modifier.align(Alignment.TopEnd).padding(4.dp)) { Icon(Icons.Rounded.Info, "Details", tint = Color.White) }
             }
             Column(Modifier.padding(16.dp, 10.dp)) {
                 Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -360,6 +439,7 @@ private fun MediaCard(item: Library.Item, state: PlayerState, picked: Boolean, s
                 Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (!selecting) IconButton(onInfo) { Icon(Icons.Rounded.Info, "Details", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
