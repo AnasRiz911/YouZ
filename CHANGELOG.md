@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.17.1 (2026-12-25)
+- New: zoom vertical videos on Shorts, playing or paused. Pinch with two fingers to zoom, drag to move around when zoomed, or tap the zoom button at the bottom left to cycle Fit, Fill and 2.2x. Zoom resets on the next Short.
+
 ## 1.17.0 (2026-12-25)
 - Fixed the in-app updater layout. The progress bar used to appear underneath the buttons and the release notes were shown as raw text. Now the sheet shows "your version → new version" and the download size, the release notes in their own scrolling box (so the buttons always stay visible), and the buttons at the bottom.
 - New squiggly (wavy) update progress. While an update downloads you see a big percentage, the wavy line, how much of the file is done, the download speed, the time left, and what it is doing (small patch, applying the patch, full update, handing over to Android). Close the sheet and open it again and the live numbers are still there.

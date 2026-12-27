@@ -118,3 +118,81 @@ setInterval(() => {
     else if (!onShorts() && box) remove();
   }, 400);
 })();
+
+// ---- Zoom for vertical videos on Shorts: pinch to zoom, drag to pan when zoomed, plus a Fit / Fill / 2x button. ----
+// Works while playing or paused. Zoom resets when the next Short comes up.
+(() => {
+  const onShorts = () => location.pathname.startsWith("/shorts");
+  const MAX = 4;
+  let z = { s: 1, x: 0, y: 0 }, vid = null, btn = null, tip = null, tipT = 0, pinch = null, pan = null, mode = 0;
+  function current() {
+    const vs = [...document.querySelectorAll("video")];
+    return vs.find(v => { const r = v.getBoundingClientRect(); return r.width > 50 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && v.readyState > 0; }) || vs[0] || null;
+  }
+  function apply() {
+    if (!vid) return;
+    if (z.s <= 1.001) { vid.style.removeProperty("scale"); vid.style.removeProperty("translate"); z.s = 1; z.x = z.y = 0; return; }
+    vid.style.setProperty("scale", String(z.s), "important"); vid.style.setProperty("translate", z.x + "px " + z.y + "px", "important");
+  }
+  function clamp() {
+    if (!vid) return;
+    const mx = Math.max(0, (vid.offsetWidth * z.s - innerWidth) / 2) + 30, my = Math.max(0, (vid.offsetHeight * z.s - innerHeight) / 2) + 30;
+    z.x = Math.min(mx, Math.max(-mx, z.x)); z.y = Math.min(my, Math.max(-my, z.y));
+  }
+  function showTip(t) {
+    if (!tip || !tip.isConnected) { tip = document.createElement("div"); tip.id = "yz-ztip"; tip.style.cssText = "position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:2147483646;padding:6px 14px;border-radius:16px;background:rgba(0,0,0,.65);color:#fff;font:600 14px system-ui,sans-serif;pointer-events:none;transition:opacity .25s;opacity:0"; document.documentElement.appendChild(tip); }
+    tip.textContent = t || ("Zoom " + z.s.toFixed(1) + "x"); tip.style.opacity = "1"; clearTimeout(tipT); tipT = setTimeout(() => { tip.style.opacity = "0"; }, 1100);
+  }
+  function reset() { if (vid) { vid.style.removeProperty("scale"); vid.style.removeProperty("translate"); } z = { s: 1, x: 0, y: 0 }; mode = 0; pinch = pan = null; }
+  function ensureBtn() {
+    if (btn && btn.isConnected) return;
+    btn = document.createElement("button"); btn.id = "yz-zoom"; btn.setAttribute("aria-label", "Zoom video"); btn.textContent = "\u2922";
+    btn.style.cssText = "position:fixed;left:12px;bottom:92px;width:42px;height:42px;border-radius:21px;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 22px system-ui,sans-serif;z-index:2147483645;touch-action:manipulation;-webkit-tap-highlight-color:transparent";
+    const stop = e => e.stopPropagation();
+    btn.addEventListener("touchstart", stop, { passive: true }); btn.addEventListener("touchend", stop, { passive: true });
+    btn.addEventListener("click", e => {
+      e.stopPropagation(); e.preventDefault(); if (!vid) return;
+      mode = (mode + 1) % 3;
+      const w = vid.offsetWidth || 1, h = vid.offsetHeight || 1, fill = Math.max(innerWidth / w, innerHeight / h);
+      z.s = mode === 0 ? 1 : mode === 1 ? Math.min(MAX, fill > 1.02 ? fill : 1.25) : 2.2; z.x = z.y = 0; clamp(); apply();
+      showTip(["Fit", "Fill", "Zoom 2.2x"][mode]);
+    });
+    document.documentElement.appendChild(btn);
+  }
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  const ours = e => e.target && e.target.closest && e.target.closest("#yz-wave,#yz-zoom");
+  function onStart(e) {
+    if (!onShorts() || !vid || ours(e)) return;
+    if (e.touches.length === 2) {
+      const m = mid(e.touches), r = vid.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;               // current centre of the picture
+      pinch = { d: dist(e.touches), s0: z.s, lx: (m[0] - cx) / z.s, ly: (m[1] - cy) / z.s, ox: cx - z.x, oy: cy - z.y };  // point under the fingers stays put
+      pan = null; e.preventDefault(); e.stopPropagation();
+    } else if (e.touches.length === 1 && z.s > 1.02) pan = { sx: e.touches[0].clientX, sy: e.touches[0].clientY, x: z.x, y: z.y, moved: false };
+  }
+  function onMove(e) {
+    if (pinch && e.touches.length >= 2) {
+      const s = Math.min(MAX, Math.max(1, pinch.s0 * dist(e.touches) / pinch.d)), m = mid(e.touches);
+      z.s = s; z.x = m[0] - pinch.ox - s * pinch.lx; z.y = m[1] - pinch.oy - s * pinch.ly; clamp(); apply(); showTip();
+      e.preventDefault(); e.stopPropagation();
+    } else if (pan && e.touches.length === 1) {
+      const t = e.touches[0], dx = t.clientX - pan.sx, dy = t.clientY - pan.sy;
+      if (!pan.moved && Math.hypot(dx, dy) < 8) return;
+      pan.moved = true; z.x = pan.x + dx; z.y = pan.y + dy; clamp(); apply(); e.preventDefault(); e.stopPropagation();
+    }
+  }
+  function onEnd(e) {
+    if (pinch && e.touches.length < 2) { pinch = null; if (z.s < 1.03) { z.s = 1; apply(); mode = 0; } e.stopPropagation(); }
+    if (pan && e.touches.length === 0) { const moved = pan.moved; pan = null; if (moved) e.stopPropagation(); }
+  }
+  const o = { capture: true, passive: false };
+  document.addEventListener("touchstart", onStart, o); document.addEventListener("touchmove", onMove, o);
+  document.addEventListener("touchend", onEnd, o); document.addEventListener("touchcancel", onEnd, o);
+  setInterval(() => {
+    if (!onShorts()) { if (btn) { btn.remove(); btn = null; } if (z.s !== 1 || vid) { reset(); vid = null; } return; }
+    ensureBtn();
+    const v = current();
+    if (v !== vid) { reset(); vid = v; }
+  }, 250);
+})();
